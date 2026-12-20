@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Treadix.Application/Treadix.Application.csproj" />
+    <Project Path="src/Treadix.Backup/Treadix.Backup.csproj" />
+    <Project Path="src/Treadix.Desktop/Treadix.Desktop.csproj" />
+    <Project Path="src/Treadix.Domain/Treadix.Domain.csproj" />
+    <Project Path="src/Treadix.Hardware/Treadix.Hardware.csproj" />
+    <Project Path="src/Treadix.Infrastructure/Treadix.Infrastructure.csproj" />
+    <Project Path="src/Treadix.Reporting/Treadix.Reporting.csproj" />
+    <Project Path="src/Treadix.Security/Treadix.Security.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Treadix.Tests/Treadix.Tests.csproj" />
+  </Folder>
+</Solution>

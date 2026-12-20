@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Treadix.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Treadix.Domain\Treadix.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Treadix.Application\Treadix.Application.csproj" />
+    <ProjectReference Include="..\..\src\Treadix.Infrastructure\Treadix.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Treadix.Security\Treadix.Security.csproj" />
+    <ProjectReference Include="..\..\src\Treadix.Hardware\Treadix.Hardware.csproj" />
+    <ProjectReference Include="..\..\src\Treadix.Reporting\Treadix.Reporting.csproj" />
+    <ProjectReference Include="..\..\src\Treadix.Backup\Treadix.Backup.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+</Project>
