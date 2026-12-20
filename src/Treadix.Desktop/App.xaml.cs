@@ -90,6 +90,7 @@ public partial class App : System.Windows.Application
         services.AddScoped<DocumentWorkflowService>();
         services.AddScoped<DocumentQueryAndCrudService>();
         services.AddScoped<StockMovementReportService>();
+        services.AddScoped<FinancialLedgerService>();
         services.AddScoped<DashboardService>();
         services.AddScoped<MasterDataService>();
         services.AddScoped<ProductCatalogService>();
