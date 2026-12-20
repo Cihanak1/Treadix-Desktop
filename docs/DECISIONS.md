@@ -22,3 +22,8 @@
 ## ADR-006: Backup Archive Format v2 + Legacy Compatibility
 - **Decision:** Implement `.treadixbak` v2 as a standard ZIP containing `database.sql` and `manifest.json` (SHA-256 checksum, UTC timestamp, schema version) with optional AES-256-GCM encryption, while supporting plain `.sql` and standard ZIP imports.
 - **Rationale:** `core/backup` C++ source was unavailable; v2 guarantees cryptographic integrity and verifiable restore without guessing undocumented legacy trailer bytes.
+
+## ADR-007: Academic DevExpress WinForms Transition & WPF Reference Preservation
+- **Decision:** Adopt real **DevExpress WinForms** (`Treadix.Desktop.DevExpress`) as the final academic submission UI per university course requirement, targeting .NET 10 LTS + Visual Studio 2026 (DevExpress v25.2.3+ / v26.1+). Keep existing `Treadix.Desktop` (WPF) frozen as a behavioral/visual reference until DevExpress parity is complete.
+- **Rationale:** DevExpress offers no free student license (only 30-day official evaluation trial). All business logic, CRUD, document workflows, RBAC, import/export, reporting, hardware, and backup layers remain 100% UI-independent so development proceeds uninterrupted while DevExpress installation/trial timing is coordinated with the defense date.
+
