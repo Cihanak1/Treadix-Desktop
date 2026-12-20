@@ -6,6 +6,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Treadix.Domain\Treadix.Domain.csproj" />
     <ProjectReference Include="..\Treadix.Application\Treadix.Application.csproj" />
+    <ProjectReference Include="..\Treadix.Security\Treadix.Security.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Dapper" />

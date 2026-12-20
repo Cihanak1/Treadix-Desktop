@@ -89,6 +89,10 @@ public partial class App : Application
         services.AddScoped<IStockEngine>(sp => sp.GetRequiredService<StockEngine>());
         services.AddScoped<DocumentWorkflowService>();
         services.AddScoped<DashboardService>();
+        services.AddScoped<MasterDataService>();
+        services.AddScoped<ProductCatalogService>();
+        services.AddScoped<AuthAndRbacService>();
+        services.AddScoped<Treadix.Reporting.Import.ProductBulkImportService>();
         services.AddTransient<MainWindowViewModel>();
         services.AddTransient<MainWindow>();
 
