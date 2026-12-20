@@ -22,7 +22,7 @@ using Treadix.Security.Licensing;
 
 namespace Treadix.Desktop;
 
-public partial class App : Application
+public partial class App : System.Windows.Application
 {
     private ServiceProvider? _serviceProvider;
 
@@ -88,6 +88,8 @@ public partial class App : Application
         services.AddScoped<StockEngine>();
         services.AddScoped<IStockEngine>(sp => sp.GetRequiredService<StockEngine>());
         services.AddScoped<DocumentWorkflowService>();
+        services.AddScoped<DocumentQueryAndCrudService>();
+        services.AddScoped<StockMovementReportService>();
         services.AddScoped<DashboardService>();
         services.AddScoped<MasterDataService>();
         services.AddScoped<ProductCatalogService>();

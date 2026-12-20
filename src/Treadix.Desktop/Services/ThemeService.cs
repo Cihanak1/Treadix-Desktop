@@ -22,7 +22,7 @@ public sealed class ThemeService
         IsDarkActive = useDark;
         var themeUri = new Uri(useDark ? "Themes/DarkTheme.xaml" : "Themes/LightTheme.xaml", UriKind.Relative);
 
-        var dicts = Application.Current.Resources.MergedDictionaries;
+        var dicts = System.Windows.Application.Current.Resources.MergedDictionaries;
         var existing = dicts.FirstOrDefault(d =>
             d.Source is not null &&
             (d.Source.OriginalString.EndsWith("LightTheme.xaml", StringComparison.OrdinalIgnoreCase) ||
