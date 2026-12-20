@@ -1,10 +1,13 @@
-# Contributing to Treadix
+# Katkı ve Geliştirme Kuralları
 
-## Engineering Standards
-- Target **.NET 10 LTS** (`C# 14`, nullable reference types enabled).
-- Use `decimal` for all monetary calculations — never `double` or `float`.
-- Use `async`/`await` with `CancellationToken` for all database, file, network, and hardware I/O.
-- Keep business rules out of WPF code-behind; follow strict MVVM (`CommunityToolkit.Mvvm`).
-- Follow **Conventional Commits** (`feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `chore`, `build`, `ci`).
-- All PRs must pass `dotnet build -c Release` and `dotnet test -c Release` with zero failures.
-- Never commit secrets, connection strings with passwords, license keys, or customer data.
+## Kod Standartları
+- Proje **.NET 10 LTS** ve nullable reference types açık olacak şekilde geliştirilir.
+- Tüm parasal hesaplamalarda `decimal` kullanılır.
+- Veritabanı, dosya, ağ ve donanım işlemleri `async`/`await` ve `CancellationToken` ile yazılır.
+- İş mantığı arayüz formlarına yazılmaz, servis katmanında tutulur.
+- C# sınıf, metot ve değişken isimleri standart İngilizce adlandırma kurallarıyla yazılır.
+
+## Commit ve Test Kuralları
+- Tüm commit mesajları kısa, anlaşılır ve doğal Türkçe olmalıdır.
+- Değişiklik göndermeden önce `dotnet build Treadix.slnx -c Release` ve `dotnet test Treadix.slnx -c Release` komutları hatasız tamamlanmalıdır.
+- Şifre, bağlantı bilgisi, lisans anahtarı veya gerçek kullanıcı verisi depoya eklenmez.

@@ -1,11 +1,11 @@
 ---
-name: Feature Request
-about: Propose a new capability or enhancement
+name: Özellik Önerisi
+about: Yeni bir özellik veya iyileştirme önerin
 labels: enhancement
 ---
 
-## Problem Statement
-What business workflow or operational problem does this solve?
+## İhtiyaç / Problem
+Hangi kullanım senaryosu veya eksiklik giderilecek?
 
-## Proposed Solution
-Describe the desired behavior and acceptance criteria.
+## Önerilen Çözüm
+Beklenen davranış ve kabul ölçütleri.

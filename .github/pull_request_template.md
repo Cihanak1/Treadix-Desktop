@@ -1,9 +1,9 @@
-## Summary
-- [ ] What changed and why?
+## Yapılan Değişiklikler
+- ...
 
-## Verification
-- [ ] `dotnet build Treadix.slnx -c Debug` passed
-- [ ] `dotnet build Treadix.slnx -c Release` passed
-- [ ] `dotnet test Treadix.slnx -c Release` passed
-- [ ] No secrets, credentials, or customer data included
-- [ ] `docs/` updated if architecture or status changed
+## Doğrulama Kontrol Listesi
+- [ ] `dotnet build Treadix.slnx -c Debug` hatasız geçti
+- [ ] `dotnet build Treadix.slnx -c Release` hatasız geçti
+- [ ] `dotnet test Treadix.slnx -c Release` hatasız geçti
+- [ ] Gizli anahtar, şifre veya gerçek kullanıcı verisi içermiyor
+- [ ] Gerekli belgeler (`docs/`) güncellendi

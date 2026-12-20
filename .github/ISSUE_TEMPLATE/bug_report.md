@@ -1,21 +1,21 @@
 ---
-name: Bug Report
-about: Report a defect in Treadix Enterprise ERP
+name: Hata Bildirimi
+about: Treadix uygulamasında karşılaşılan bir hatayı bildirin
 labels: bug
 ---
 
-## Summary
-Clear description of the issue.
+## Özet
+Hatanın kısa açıklaması.
 
-## Steps to Reproduce
+## Tekrarlama Adımları
 1. ...
 2. ...
 
-## Expected vs Actual Behavior
-- Expected:
-- Actual:
+## Beklenen ve Gerçekleşen Davranış
+- Beklenen:
+- Gerçekleşen:
 
-## Environment
-- Windows Version & Scaling (%):
-- Resolution:
-- Database Mode (PostgreSQL / Demo SQLite):
+## Ortam Bilgisi
+- Windows sürümü ve ölçekleme (%):
+- Ekran çözünürlüğü:
+- Veritabanı modu (PostgreSQL / SQLite Demo):

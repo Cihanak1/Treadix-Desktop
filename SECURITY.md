@@ -1,11 +1,9 @@
-# Security Policy
+# Güvenlik Politikası
 
-## Reporting a Vulnerability
-Do not open public issues for security vulnerabilities. Report security findings privately to the Treadix engineering team with reproduction steps and impact assessment.
-
-## Security Baselines
-- Passwords use PBKDF2-HMAC-SHA256 with constant-time verification (`CryptographicOperations.FixedTimeEquals`).
-- All SQL queries are strictly parameterized (EF Core / Dapper).
-- Sensitive credentials, tokens, and connection strings are masked in Serilog output and excluded from Git via `.gitignore`.
-- License tokens are cryptographically verified using RSA-2048 SHA-256 signatures.
-- Backup archives are verified using SHA-256 checksums and optional AES-256-GCM authenticated encryption.
+## Temel Güvenlik Önlemleri
+- Kullanıcı parolaları PBKDF2-HMAC-SHA256 ile saklanır ve sabit zamanlı (`CryptographicOperations.FixedTimeEquals`) karşılaştırma ile doğrulanır.
+- Tüm veritabanı sorguları EF Core ve Dapper üzerinden parametreli olarak çalıştırılır; ham SQL birleştirmesi yapılmaz.
+- Etiket şablon kayıtlarında dizin dışına çıkma (path traversal) engellenir.
+- Yedek arşivleri SHA-256 özeti ile doğrulanır ve isteğe bağlı olarak AES-256-GCM ile şifrelenir.
+- Hassas dosya türleri (`.env`, `*.key`, `*.pem`, `*.lic`, `appsettings.Local.json`) `.gitignore` ile takip dışı bırakılır.
+- Gerçek lisans doğrulama mekanizmaları atlatılmaz; test ve sunum için ayrı demo modu kullanılır.
