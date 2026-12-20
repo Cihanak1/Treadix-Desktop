@@ -1,14 +1,14 @@
-# Treadix C# — Development Roadmap
+# Treadix — Geliştirme Yol Haritası
 
-| Phase | Scope | Commit Target | Status |
+| Aşama | Kapsam | Commit Hedefi | Durum |
 |---|---|---:|---|
-| **00** | Source Recovery, Protocol Verification & Docs | 12 | **PASS (In Finalization)** |
-| **01** | .NET 10 Solution, Git, CI, Config & Test Harness | 18 | Next |
-| **02** | Domain Models, Business Rules, Parsers & Financial Engine | 30 | Pending |
-| **03** | PostgreSQL, EF Core, Dapper, SQLite Demo & Migrations | 25 | Pending |
-| **04** | Enterprise WPF Design System, Shell, Themes & Controls | 35 | Pending |
-| **05** | All 16 Application Modules (Master Data, Product, Stock, Ops, Dashboard, Admin) | 45 | Pending |
-| **06** | Hardware (HID/COM/Camera/Win32 Raw Printer), PDF/Excel/CSV, Backup, Licensing & Updater | 25 | Pending |
-| **07** | Comprehensive Unit/Integration/Regression Tests, Security & Performance Benchmarks | 25 | Pending |
-| **08** | Visual Polish (4 Resolutions × 4 DPIs), Inno Setup, Portable ZIP & v1.0.0 Release | 15 | Pending |
-| **Total** | | **230** | |
+| 00 | Kaynak kurtarma, doğrulama ve temel belgeler | 12 | Tamamlandı |
+| 01 | .NET 10 solution, GitHub ve CI altyapısı | 18 | Tamamlandı |
+| 02 | Domain modelleri, ayrıştırıcılar, finansal kurallar ve güvenlik | 30 | Tamamlandı |
+| 03 | PostgreSQL/SQLite, EF Core, StockEngine ve çekirdek servisler | 25 | Devam ediyor |
+| 04 | WPF referans (donduruldu) ve DevExpress WinForms tasarım sistemi | 35 | DevExpress kurulumu bekleniyor |
+| 05 | Tüm ana modüllerin servisleri ve DevExpress ekranları | 45 | Servisler hazır, ekranlar bekleniyor |
+| 06 | Donanım, PDF, Excel/CSV, yedekleme ve lisans | 25 | Çekirdek tamamlandı |
+| 07 | Birim/entegrasyon testleri, güvenlik ve 10K performans testleri | 25 | Devam ediyor |
+| 08 | Görsel denetim, son dokümantasyon ve akademik sunum sürümü | 15 | Bekliyor |
+| **Toplam** | | **230** | |
