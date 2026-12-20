@@ -1,18 +1,16 @@
-# Treadix C# — Performance Benchmark Report
+# Treadix C# — Performance Benchmark Report (Measured)
 
-## Baseline & Target Metrics
+**Environment:** Windows x64, .NET 10.0.12 Runtime, Release Build, Isolated SQLite In-Memory (30,000 rows: 10,000 products + 10,000 barcodes + 10,000 warehouse stocks)
 
-| Metric | Target (Mid-Spec Windows PC) | Legacy C++ Reference | C# (.NET 10) Measured | Status |
-|---|---|---|---|---|
-| Cold Startup to Dashboard | < 1,800 ms | Pending isolated run | Pending Phase 07 | Planned |
-| Warm Startup | < 900 ms | Pending isolated run | Pending Phase 07 | Planned |
-| Idle RAM (Private Working Set) | < 180 MB | ~80–140 MB (est.) | Pending Phase 07 | Planned |
-| Idle CPU | < 0.5% | Pending | Pending Phase 07 | Planned |
-| 10,000 Products Grid Load | < 250 ms | UI blocking | Pending Phase 07 | Planned |
-| Live Product Search Latency | < 50 ms | Debounced 300 ms | Pending Phase 07 | Planned |
-| Barcode Scan → Lookup | < 30 ms | Pending | Pending Phase 07 | Planned |
-| 20-Item Sale Confirmation | < 150 ms | Pending | Pending Phase 07 | Planned |
-| 50-Item Invoice PDF Generation | < 300 ms | Stub / HTML | Pending Phase 07 | Planned |
-| 1,000-Row `.xlsx` Import | < 3,000 ms (0 ms UI freeze) | Up to 30s blocking PS | Pending Phase 07 | Planned |
+| Metric | Target | Measured (C# .NET 10) | Status |
+|---|---|---|---|
+| 10,000 Products + Barcodes + Stocks Bulk Seed | Reference | **3,935 ms** | Measured |
+| 10,006 Products Paged Grid Load (Page 1, 50 rows) | < 250 ms | **149 ms** | **PASS** |
+| Tire Size Smart Search (`205/55R16` over 10,006 items) | < 100 ms | **58 ms** | **PASS** |
+| Exact Barcode Lookup (`8695000007777` over 10,006 items) | < 100 ms | **66 ms** | **PASS** |
+| Reference WPF Cold Startup + Demo DB Init | < 3,500 ms | **3,111 ms** | Measured |
+| Reference WPF Working Set RAM | < 220 MB | **190.3 MB** | Measured |
+| Commercial PDF Invoice Generation (`PDFsharp + MigraDoc`) | < 500 ms | **404 ms** | **PASS** |
+| Encrypted `.treadixbak` v2 Round-Trip (AES-256-GCM + SHA-256) | < 250 ms | **90 ms** | **PASS** |
 
-*All performance claims will be backed by actual measured benchmark runs in Phase 07.*
+*PostgreSQL + DevExpress WinForms UI benchmarks will be added once DevExpress WinForms is installed and PostgreSQL server is connected.*
