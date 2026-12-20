@@ -1,0 +1,32 @@
+name: Treadix CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore Treadix.slnx
+
+      - name: Build (Debug)
+        run: dotnet build Treadix.slnx --no-restore -c Debug
+
+      - name: Build (Release)
+        run: dotnet build Treadix.slnx --no-restore -c Release
+
+      - name: Run Unit & Integration Tests
+        run: dotnet test Treadix.slnx --no-build -c Release --verbosity normal
