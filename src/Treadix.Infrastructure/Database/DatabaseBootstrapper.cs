@@ -169,5 +169,96 @@ public sealed class DatabaseBootstrapper
         });
 
         await _db.SaveChangesAsync(ct);
+
+        // Synthetic academic presentation operations across last 5 days for realistic Dashboard & Operations views
+        var customers = await _db.Customers.OrderBy(c => c.Id).ToListAsync(ct);
+        var suppliers = await _db.Suppliers.OrderBy(s => s.Id).ToListAsync(ct);
+        var now = DateTimeOffset.UtcNow;
+
+        _db.PurchaseOrders.AddRange(
+            new PurchaseOrder
+            {
+                SupplierId = suppliers[0].Id,
+                UserId = adminUser.Id,
+                WarehouseId = wMerkez.Id,
+                Status = DocumentStatus.Confirmed,
+                OrderedAt = now.AddDays(-3),
+                ReceivedAt = now.AddDays(-3),
+                Note = "Demo sezon öncesi stok tedariği",
+                Items =
+                [
+                    new PurchaseOrderItem { ProductId = products[0].Id, Quantity = 20, UnitPrice = 2150m, DiscountRate = 5m, VatRate = 20 },
+                    new PurchaseOrderItem { ProductId = products[1].Id, Quantity = 12, UnitPrice = 2550m, DiscountRate = 0m, VatRate = 20 }
+                ]
+            },
+            new PurchaseOrder
+            {
+                SupplierId = suppliers[1].Id,
+                UserId = adminUser.Id,
+                WarehouseId = wAdana.Id,
+                Status = DocumentStatus.Pending,
+                OrderedAt = now.AddDays(-1),
+                Note = "Demo onay bekleyen tedarik siparişi",
+                Items =
+                [
+                    new PurchaseOrderItem { ProductId = products[2].Id, Quantity = 16, UnitPrice = 1680m, DiscountRate = 3m, VatRate = 20 }
+                ]
+            });
+
+        _db.Sales.AddRange(
+            new Sale
+            {
+                CustomerId = customers[0].Id,
+                UserId = adminUser.Id,
+                WarehouseId = wMerkez.Id,
+                Status = DocumentStatus.Confirmed,
+                SoldAt = now.AddDays(-2),
+                Note = "Demo filo kış lastiği satışı",
+                Items =
+                [
+                    new SaleItem { ProductId = products[0].Id, Quantity = 8, UnitPrice = 2850m, DiscountRate = 5m, VatRate = 20 }
+                ]
+            },
+            new Sale
+            {
+                CustomerId = customers[1].Id,
+                UserId = adminUser.Id,
+                WarehouseId = wMerkez.Id,
+                Status = DocumentStatus.Confirmed,
+                SoldAt = now.AddHours(-2),
+                Note = "Demo günlük perakende/filo satışı",
+                Items =
+                [
+                    new SaleItem { ProductId = products[3].Id, Quantity = 4, UnitPrice = 4150m, DiscountRate = 0m, VatRate = 20 },
+                    new SaleItem { ProductId = products[2].Id, Quantity = 4, UnitPrice = 2290m, DiscountRate = 2m, VatRate = 20 }
+                ]
+            });
+
+        _db.Transfers.Add(new Transfer
+        {
+            SourceWarehouseId = wMerkez.Id,
+            DestinationWarehouseId = wAdana.Id,
+            UserId = adminUser.Id,
+            Status = DocumentStatus.Confirmed,
+            TransferredAt = now.AddDays(-1),
+            Note = "Demo şube stok sevkiyatı",
+            Items = [new TransferItem { ProductId = products[0].Id, Quantity = 8 }]
+        });
+
+        _db.InventoryCounts.Add(new InventoryCount
+        {
+            WarehouseId = wMerkez.Id,
+            UserId = adminUser.Id,
+            Status = DocumentStatus.Confirmed,
+            CountedAt = now.AddDays(-1),
+            Note = "Demo dönem sonu fiziksel sayımı",
+            Items =
+            [
+                new InventoryCountItem { ProductId = products[0].Id, CurrentQuantity = 32, CountedQuantity = 32 },
+                new InventoryCountItem { ProductId = products[4].Id, CurrentQuantity = 3, CountedQuantity = 3 }
+            ]
+        });
+
+        await _db.SaveChangesAsync(ct);
     }
 }
