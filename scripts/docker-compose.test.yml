@@ -1,0 +1,19 @@
+# İzole PostgreSQL 16 Test Ortamı (Yalnızca 127.0.0.1:5439 — İnternete Kapalı)
+# Kullanım:
+#   docker compose -f scripts/docker-compose.test.yml up -d
+#   $env:TREADIX_TEST_PG_URL="Host=127.0.0.1;Port=5439;Database=treadix_test;Username=postgres;Password=treadix_test_only"
+#   dotnet test Treadix.slnx -c Release --filter "PostgreSqlRealIntegrationTests"
+#   docker compose -f scripts/docker-compose.test.yml down -v
+
+services:
+  postgres-test:
+    image: postgres:16-alpine
+    container_name: treadix-pg-isolated-test
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: treadix_test_only
+      POSTGRES_DB: treadix_test
+    ports:
+      - "127.0.0.1:5439:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
