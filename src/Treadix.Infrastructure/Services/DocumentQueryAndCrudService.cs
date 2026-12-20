@@ -309,6 +309,87 @@ public sealed class DocumentQueryAndCrudService
         return new PagedResult<PurchaseSummaryDto>(dtos, total, page, pageSize);
     }
 
+    // ── Transfer CRUD ────────────────────────────────────────────────────
+    public async Task<Transfer> CreateTransferAsync(long sourceWarehouseId, long destWarehouseId, long userId, IReadOnlyList<(long ProductId, int Quantity)> items, string? note = null, CancellationToken ct = default)
+    {
+        if (sourceWarehouseId == destWarehouseId)
+            throw new ArgumentException("Kaynak ve hedef depo aynı olamaz.");
+        if (items is null || items.Count == 0)
+            throw new ArgumentException("Transfer en az bir ürün kalemi içermelidir.", nameof(items));
+        if (items.Any(i => i.Quantity <= 0))
+            throw new ArgumentException("Transfer miktarı 0'dan büyük olmalıdır.");
+
+        var transfer = new Transfer
+        {
+            SourceWarehouseId = sourceWarehouseId,
+            DestinationWarehouseId = destWarehouseId,
+            UserId = userId,
+            Status = DocumentStatus.Pending,
+            Note = note?.Trim(),
+            TransferredAt = DateTimeOffset.UtcNow,
+            Items = items.Select(i => new TransferItem { ProductId = i.ProductId, Quantity = i.Quantity }).ToList()
+        };
+
+        _db.Transfers.Add(transfer);
+        await _db.SaveChangesAsync(ct);
+        return transfer;
+    }
+
+    public async Task DeletePendingTransferAsync(long transferId, CancellationToken ct = default)
+    {
+        var transfer = await _db.Transfers.FirstOrDefaultAsync(t => t.Id == transferId, ct)
+            ?? throw new InvalidOperationException($"Transfer #{transferId} bulunamadı.");
+        if (transfer.Status != DocumentStatus.Pending)
+            throw new InvalidOperationException("Yalnızca beklemedeki transferler silinebilir.");
+
+        _db.Transfers.Remove(transfer);
+        await _db.SaveChangesAsync(ct);
+    }
+
+    // ── Physical Inventory Count CRUD (Batch Stock Lookup — Zero N+1) ───
+    public async Task<InventoryCount> CreateInventoryCountAsync(long warehouseId, long userId, IReadOnlyList<(long ProductId, int CountedQuantity)> items, string? note = null, CancellationToken ct = default)
+    {
+        if (items is null || items.Count == 0)
+            throw new ArgumentException("Sayım belgesi en az bir ürün içermelidir.", nameof(items));
+        if (items.Any(i => i.CountedQuantity < 0))
+            throw new ArgumentException("Sayılan miktar negatif olamaz.");
+
+        var productIds = items.Select(i => i.ProductId).Distinct().ToList();
+        var currentStocks = await _db.Stocks.AsNoTracking()
+            .Where(s => s.WarehouseId == warehouseId && productIds.Contains(s.ProductId))
+            .ToDictionaryAsync(s => s.ProductId, s => s.Quantity, ct);
+
+        var count = new InventoryCount
+        {
+            WarehouseId = warehouseId,
+            UserId = userId,
+            Status = DocumentStatus.Pending,
+            Note = note?.Trim(),
+            CountedAt = DateTimeOffset.UtcNow,
+            Items = items.Select(i => new InventoryCountItem
+            {
+                ProductId = i.ProductId,
+                CurrentQuantity = currentStocks.GetValueOrDefault(i.ProductId, 0),
+                CountedQuantity = i.CountedQuantity
+            }).ToList()
+        };
+
+        _db.InventoryCounts.Add(count);
+        await _db.SaveChangesAsync(ct);
+        return count;
+    }
+
+    public async Task DeletePendingInventoryCountAsync(long countId, CancellationToken ct = default)
+    {
+        var count = await _db.InventoryCounts.FirstOrDefaultAsync(c => c.Id == countId, ct)
+            ?? throw new InvalidOperationException($"Sayım belgesi #{countId} bulunamadı.");
+        if (count.Status != DocumentStatus.Pending)
+            throw new InvalidOperationException("Yalnızca beklemedeki sayımlar silinebilir.");
+
+        _db.InventoryCounts.Remove(count);
+        await _db.SaveChangesAsync(ct);
+    }
+
     private static void ValidateLines(IReadOnlyList<DocumentLineInput> lines)
     {
         if (lines is null || lines.Count == 0)

@@ -133,4 +133,62 @@ public sealed class AuthAndRbacService
 
     public static bool HasPermission(UserSessionDto session, string requiredPermission) =>
         session.Permissions.Contains("Admin.*") || session.Permissions.Contains(requiredPermission);
+
+    public async Task ResetPasswordAsync(long userId, string newPassword, long actorUserId, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 6)
+            throw new ArgumentException("Yeni şifre en az 6 karakter olmalıdır.", nameof(newPassword));
+
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct)
+            ?? throw new InvalidOperationException($"Kullanıcı #{userId} bulunamadı.");
+
+        var (hash, salt) = _hasher.HashPassword(newPassword);
+        user.PasswordHash = hash;
+        user.PasswordSalt = salt;
+        user.UpdatedAt = DateTimeOffset.UtcNow;
+
+        _db.AuditLogs.Add(new AuditLog
+        {
+            UserId = actorUserId,
+            Username = $"user:{actorUserId}",
+            Category = "Security",
+            Action = "PasswordReset",
+            Module = "Admin",
+            AffectedTable = "users",
+            AffectedId = userId
+        });
+
+        await _db.SaveChangesAsync(ct);
+        _messenger.Send(new PasswordChangedEvent(userId, actorUserId, DateTimeOffset.UtcNow));
+    }
+
+    public async Task SetUserActiveStatusAsync(long userId, bool active, long actorUserId, CancellationToken ct = default)
+    {
+        var user = await _db.Users.Include(u => u.Role).FirstOrDefaultAsync(u => u.Id == userId, ct)
+            ?? throw new InvalidOperationException($"Kullanıcı #{userId} bulunamadı.");
+
+        if (!active && string.Equals(user.Role?.Name, "Admin", StringComparison.OrdinalIgnoreCase))
+        {
+            var otherActiveAdmins = await _db.Users
+                .Include(u => u.Role)
+                .CountAsync(u => u.Id != userId && u.Active && u.Role != null && u.Role.Name == "Admin", ct);
+            if (otherActiveAdmins == 0)
+                throw new InvalidOperationException("Sistemdeki son aktif yönetici hesabı pasife alınamaz.");
+        }
+
+        user.Active = active;
+        user.UpdatedAt = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync(ct);
+    }
+
+    public async Task<Role> CreateRoleAsync(string name, string? description, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Rol adı zorunludur.", nameof(name));
+
+        var role = new Role { Name = name.Trim(), Description = description?.Trim() };
+        _db.Roles.Add(role);
+        await _db.SaveChangesAsync(ct);
+        return role;
+    }
 }
