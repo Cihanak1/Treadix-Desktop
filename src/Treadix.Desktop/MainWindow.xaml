@@ -1,14 +1,445 @@
 <Window x:Class="Treadix.Desktop.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Treadix Enterprise ERP"
+        xmlns:vm="clr-namespace:Treadix.Desktop.ViewModels"
+        Title="Treadix Enterprise ERP v1.0.0 — Lastik &amp; Çoklu Depo Yönetim Sistemi"
+        Width="1366"
         Height="800"
-        Width="1280"
-        WindowStartupLocation="CenterScreen">
-    <Grid>
-        <TextBlock Text="Treadix Enterprise ERP (.NET 10)"
-                   HorizontalAlignment="Center"
-                   VerticalAlignment="Center"
-                   FontSize="20" />
-    </Grid>
+        MinWidth="1120"
+        MinHeight="680"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource Brush.Canvas}">
+  <Window.InputBindings>
+    <KeyBinding Key="F5" Command="{Binding LoadActiveModuleCommand}" />
+  </Window.InputBindings>
+
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="228" />
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+
+    <!-- LEFT ENTERPRISE NAVIGATION RAIL -->
+    <Border Grid.Column="0" Background="{DynamicResource Brush.Sidebar}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,1,0">
+      <DockPanel>
+        <!-- Brand Header with Custom Vector Logo -->
+        <Border DockPanel.Dock="Top" Padding="16,14" BorderBrush="#1F2937" BorderThickness="0,0,0,1">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Path Data="{StaticResource Icon.Logo}" Fill="{DynamicResource Brush.Accent}" Width="24" Height="24" Stretch="Uniform" Margin="0,0,10,0" />
+            <StackPanel>
+              <TextBlock Text="TREADIX" Foreground="#F8FAFC" FontSize="15" FontWeight="Bold" />
+              <TextBlock Text="ENTERPRISE ERP  v1.0" Foreground="#64748B" FontSize="10" FontWeight="SemiBold" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- Bottom Version & Mode Footer -->
+        <Border DockPanel.Dock="Bottom" Padding="14,10" BorderBrush="#1F2937" BorderThickness="0,1,0,0">
+          <StackPanel>
+            <TextBlock Text=".NET 10 LTS · WPF Native" Foreground="#64748B" FontSize="11" />
+            <TextBlock Text="{Binding CurrentUserText}" Foreground="#CBD5E1" FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </Border>
+
+        <!-- Navigation Items -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,8">
+          <ItemsControl ItemsSource="{Binding NavigationModules}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="{x:Type vm:NavModuleItem}">
+                <RadioButton GroupName="MainNav"
+                             Style="{StaticResource NavButtonStyle}"
+                             Command="{Binding DataContext.NavigateToCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                             CommandParameter="{Binding Id}">
+                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Title}" FontSize="13" VerticalAlignment="Center" />
+                  </StackPanel>
+                </RadioButton>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+
+    <!-- RIGHT WORKSPACE AREA -->
+    <DockPanel Grid.Column="1">
+      <!-- TOP HEADER BAR -->
+      <Border DockPanel.Dock="Top" Height="52" Background="{DynamicResource Brush.Panel}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="18,0">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+
+          <StackPanel Grid.Column="0" VerticalAlignment="Center">
+            <TextBlock Text="{Binding ActiveModuleTitle}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextPrimary}" />
+            <TextBlock Text="{Binding ActiveModuleCategory}" FontSize="11" Foreground="{DynamicResource Brush.TextMuted}" />
+          </StackPanel>
+
+          <!-- Global Search -->
+          <TextBox x:Name="GlobalSearchBox"
+                   Grid.Column="1"
+                   Width="320"
+                   HorizontalAlignment="Right"
+                   Margin="0,0,12,0"
+                   Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                   ToolTip="Ebat (205/55R16), SKU, barkod veya marka ara..." />
+
+          <!-- Header Actions -->
+          <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+            <Button Content="Yenile (F5)" Style="{StaticResource SecondaryButton}" Command="{Binding LoadActiveModuleCommand}" Margin="0,0,8,0" />
+            <Button Content="{Binding ThemeButtonText}" Style="{StaticResource SecondaryButton}" Command="{Binding CycleThemeCommand}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- BOTTOM STATUS BAR -->
+      <Border DockPanel.Dock="Bottom" Height="28" Background="{DynamicResource Brush.Panel}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1,0,0" Padding="14,0">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Grid.Column="0" Text="{Binding StatusMessage}" VerticalAlignment="Center" FontSize="11.5" Foreground="{DynamicResource Brush.TextSecondary}" />
+          <TextBlock Grid.Column="1" Text="{Binding DatabaseStatusText}" VerticalAlignment="Center" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Success}" Margin="16,0" />
+          <TextBlock Grid.Column="2" Text="{Binding CurrentTimeText}" VerticalAlignment="Center" FontSize="11.5" FontFamily="Cascadia Mono, Consolas" Foreground="{DynamicResource Brush.TextMuted}" />
+        </Grid>
+      </Border>
+
+      <!-- MAIN MODULE CONTENT -->
+      <Grid Margin="16">
+        <!-- 1. DASHBOARD VIEW -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <ScrollViewer.Style>
+            <Style TargetType="ScrollViewer">
+              <Setter Property="Visibility" Value="Collapsed" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding ActiveModuleId}" Value="Dashboard">
+                  <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </ScrollViewer.Style>
+          <StackPanel>
+            <!-- KPI Row -->
+            <UniformGrid Columns="4" Margin="0,0,0,14">
+              <Border Style="{StaticResource SurfacePanel}" Margin="0,0,10,0">
+                <StackPanel>
+                  <TextBlock Text="AKTİF ÜRÜN ÇEŞİDİ" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextMuted}" />
+                  <TextBlock Text="{Binding KpiTotalProducts}" FontSize="24" FontWeight="Bold" Margin="0,4,0,0" />
+                  <TextBlock Text="Katalogdaki lastik SKU sayısı" FontSize="11" Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,2,0,0" />
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource SurfacePanel}" Margin="0,0,10,0">
+                <StackPanel>
+                  <TextBlock Text="TOPLAM STOK ADEDİ" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextMuted}" />
+                  <TextBlock Text="{Binding KpiTotalStockUnits}" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource Brush.Accent}" Margin="0,4,0,0" />
+                  <TextBlock Text="{Binding KpiTotalWarehouses, StringFormat={}{0} aktif depoda}" FontSize="11" Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,2,0,0" />
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource SurfacePanel}" Margin="0,0,10,0">
+                <StackPanel>
+                  <TextBlock Text="KRİTİK STOK UYARISI" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextMuted}" />
+                  <TextBlock Text="{Binding KpiCriticalStock}" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource Brush.Danger}" Margin="0,4,0,0" />
+                  <TextBlock Text="Minimum seviye altı ürünler" FontSize="11" Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,2,0,0" />
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource SurfacePanel}">
+                <StackPanel>
+                  <TextBlock Text="BUGÜNKÜ SATIŞ CİROSU" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextMuted}" />
+                  <TextBlock Text="{Binding KpiTodaySales, StringFormat={}{0:N2} ₺}" FontSize="22" FontWeight="Bold" Margin="0,4,0,0" FontFamily="Cascadia Mono, Consolas" />
+                  <TextBlock Text="{Binding KpiTotalCustomers, StringFormat={}{0} kayıtlı cari müşteri}" FontSize="11" Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,2,0,0" />
+                </StackPanel>
+              </Border>
+            </UniformGrid>
+
+            <!-- Critical Stock + Weekly Trend Split -->
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="3*" />
+                <ColumnDefinition Width="2*" />
+              </Grid.ColumnDefinitions>
+
+              <Border Grid.Column="0" Style="{StaticResource SurfacePanel}" Margin="0,0,12,0">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Top" Text="Kritik Stok Seviyesindeki Lastikler" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,10" />
+                  <DataGrid ItemsSource="{Binding CriticalStocks}" MaxHeight="340">
+                    <DataGrid.Columns>
+                      <DataGridTextColumn Header="SKU" Binding="{Binding Code}" Width="140" />
+                      <DataGridTextColumn Header="Marka" Binding="{Binding BrandName}" Width="110" />
+                      <DataGridTextColumn Header="Ebat" Binding="{Binding TireSize}" Width="*" />
+                      <DataGridTextColumn Header="Mevcut" Binding="{Binding TotalQty}" Width="75" />
+                      <DataGridTextColumn Header="Min." Binding="{Binding MinStock}" Width="70" />
+                    </DataGrid.Columns>
+                  </DataGrid>
+                </DockPanel>
+              </Border>
+
+              <Border Grid.Column="1" Style="{StaticResource SurfacePanel}">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Top" Text="Son 7 Günlük Satış / Alış Özeti" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,10" />
+                  <DataGrid ItemsSource="{Binding WeeklyTrend}" MaxHeight="340">
+                    <DataGrid.Columns>
+                      <DataGridTextColumn Header="Gün" Binding="{Binding Label}" Width="80" />
+                      <DataGridTextColumn Header="Satış (₺)" Binding="{Binding SalesAmount, StringFormat={}{0:N2}}" Width="*" />
+                      <DataGridTextColumn Header="Alış (₺)" Binding="{Binding PurchaseAmount, StringFormat={}{0:N2}}" Width="*" />
+                    </DataGrid.Columns>
+                  </DataGrid>
+                </DockPanel>
+              </Border>
+            </Grid>
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- 2. PRODUCTS VIEW -->
+        <DockPanel>
+          <DockPanel.Style>
+            <Style TargetType="DockPanel">
+              <Setter Property="Visibility" Value="Collapsed" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding ActiveModuleId}" Value="Products">
+                  <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </DockPanel.Style>
+
+          <Border DockPanel.Dock="Top" Style="{StaticResource SurfacePanel}" Margin="0,0,0,12" Padding="12">
+            <WrapPanel VerticalAlignment="Center">
+              <TextBox Width="140" Text="{Binding NewProductCode, UpdateSourceTrigger=PropertyChanged}" ToolTip="SKU (boşsa otomatik)" Margin="0,0,8,0" />
+              <TextBox Width="145" Text="{Binding NewProductSize, UpdateSourceTrigger=PropertyChanged}" ToolTip="Lastik Ebadı (örn. 205/55R16 91V)" Margin="0,0,8,0" />
+              <TextBox Width="75" Text="{Binding NewProductDot, UpdateSourceTrigger=PropertyChanged}" ToolTip="DOT (HHYY)" Margin="0,0,8,0" />
+              <TextBox Width="95" Text="{Binding NewProductPrice, UpdateSourceTrigger=PropertyChanged}" ToolTip="Satış Fiyatı (TL)" Margin="0,0,8,0" />
+              <Button Content="+ Hızlı Ürün Ekle" Style="{StaticResource PrimaryButton}" Command="{Binding QuickAddProductCommand}" Margin="0,0,12,0" />
+              <Button Content="Excel (.xlsx) Aktar" Style="{StaticResource SecondaryButton}" Command="{Binding ExportProductsExcelCommand}" Margin="0,0,8,0" />
+              <Button Content="PDF Fiyat Listesi" Style="{StaticResource SecondaryButton}" Command="{Binding GenerateSamplePdfCommand}" />
+            </WrapPanel>
+          </Border>
+
+          <DataGrid ItemsSource="{Binding Products}">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="SKU" Binding="{Binding Code}" Width="145" />
+              <DataGridTextColumn Header="Marka" Binding="{Binding Brand}" Width="105" />
+              <DataGridTextColumn Header="Desen" Binding="{Binding Pattern}" Width="140" />
+              <DataGridTextColumn Header="Mevsim" Binding="{Binding Season}" Width="90" />
+              <DataGridTextColumn Header="Lastik Ebadı" Binding="{Binding TireSize}" Width="145" />
+              <DataGridTextColumn Header="DOT" Binding="{Binding Dot}" Width="65" />
+              <DataGridTextColumn Header="Barkod" Binding="{Binding Barcode}" Width="130" />
+              <DataGridTextColumn Header="Alış (₺)" Binding="{Binding PurchasePrice, StringFormat={}{0:N2}}" Width="95" />
+              <DataGridTextColumn Header="Satış (₺)" Binding="{Binding SalePrice, StringFormat={}{0:N2}}" Width="95" />
+              <DataGridTextColumn Header="Stok" Binding="{Binding TotalStock}" Width="65" />
+              <DataGridTextColumn Header="Durum" Binding="{Binding StockStatus}" Width="*" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
+
+        <!-- 3. STOCK VIEW -->
+        <DataGrid ItemsSource="{Binding Stocks}">
+          <DataGrid.Style>
+            <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+              <Setter Property="Visibility" Value="Collapsed" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding ActiveModuleId}" Value="Stock">
+                  <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </DataGrid.Style>
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Depo" Binding="{Binding WarehouseName}" Width="160" />
+            <DataGridTextColumn Header="SKU" Binding="{Binding ProductCode}" Width="150" />
+            <DataGridTextColumn Header="Marka" Binding="{Binding BrandName}" Width="120" />
+            <DataGridTextColumn Header="Lastik Ebadı" Binding="{Binding TireSize}" Width="*" />
+            <DataGridTextColumn Header="Miktar" Binding="{Binding Quantity}" Width="90" />
+            <DataGridTextColumn Header="Min. Stok" Binding="{Binding MinStock}" Width="90" />
+            <DataGridTextColumn Header="Durum" Binding="{Binding Status}" Width="100" />
+          </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- 4. MASTER DATA: BRANDS -->
+        <DataGrid ItemsSource="{Binding Brands}">
+          <DataGrid.Style>
+            <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+              <Setter Property="Visibility" Value="Collapsed" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding ActiveModuleId}" Value="Brands">
+                  <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </DataGrid.Style>
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="70" />
+            <DataGridTextColumn Header="Marka Adı" Binding="{Binding Name}" Width="*" />
+            <DataGridTextColumn Header="Aktif" Binding="{Binding Active}" Width="90" />
+          </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- 5. MASTER DATA: WAREHOUSES -->
+        <DataGrid ItemsSource="{Binding Warehouses}">
+          <DataGrid.Style>
+            <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+              <Setter Property="Visibility" Value="Collapsed" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding ActiveModuleId}" Value="Warehouses">
+                  <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </DataGrid.Style>
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Kod" Binding="{Binding Code}" Width="120" />
+            <DataGridTextColumn Header="Depo Adı" Binding="{Binding Name}" Width="200" />
+            <DataGridTextColumn Header="Adres" Binding="{Binding Address}" Width="*" />
+            <DataGridTextColumn Header="Varsayılan" Binding="{Binding IsDefault}" Width="95" />
+          </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- 6. MASTER DATA: CUSTOMERS -->
+        <DataGrid ItemsSource="{Binding Customers}">
+          <DataGrid.Style>
+            <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+              <Setter Property="Visibility" Value="Collapsed" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding ActiveModuleId}" Value="Customers">
+                  <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </DataGrid.Style>
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Kod" Binding="{Binding Code}" Width="100" />
+            <DataGridTextColumn Header="Müşteri / Firma" Binding="{Binding Name}" Width="*" />
+            <DataGridTextColumn Header="Vergi No" Binding="{Binding TaxNumber}" Width="120" />
+            <DataGridTextColumn Header="Telefon" Binding="{Binding Phone}" Width="130" />
+            <DataGridTextColumn Header="Bakiye (₺)" Binding="{Binding Balance, StringFormat={}{0:N2}}" Width="110" />
+          </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- 7. MASTER DATA: SUPPLIERS -->
+        <DataGrid ItemsSource="{Binding Suppliers}">
+          <DataGrid.Style>
+            <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+              <Setter Property="Visibility" Value="Collapsed" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding ActiveModuleId}" Value="Suppliers">
+                  <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </DataGrid.Style>
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Kod" Binding="{Binding Code}" Width="100" />
+            <DataGridTextColumn Header="Tedarikçi Ünvanı" Binding="{Binding Name}" Width="*" />
+            <DataGridTextColumn Header="Vergi No" Binding="{Binding TaxNumber}" Width="120" />
+            <DataGridTextColumn Header="Telefon" Binding="{Binding Phone}" Width="130" />
+            <DataGridTextColumn Header="E-posta" Binding="{Binding Email}" Width="180" />
+          </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- 8. OPERATIONS (SALES / PURCHASE / TRANSFER / INVENTORY) -->
+        <DataGrid ItemsSource="{Binding OperationDocs}">
+          <DataGrid.Style>
+            <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+              <Setter Property="Visibility" Value="Collapsed" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding ActiveModuleId}" Value="Sales"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                <DataTrigger Binding="{Binding ActiveModuleId}" Value="Purchase"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                <DataTrigger Binding="{Binding ActiveModuleId}" Value="Transfer"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                <DataTrigger Binding="{Binding ActiveModuleId}" Value="InventoryCount"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </DataGrid.Style>
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Belge #" Binding="{Binding Id}" Width="80" />
+            <DataGridTextColumn Header="Tür" Binding="{Binding DocType}" Width="110" />
+            <DataGridTextColumn Header="Cari / Kaynak" Binding="{Binding Counterparty}" Width="*" />
+            <DataGridTextColumn Header="Depo / Hedef" Binding="{Binding Warehouse}" Width="150" />
+            <DataGridTextColumn Header="Kalem" Binding="{Binding ItemCount}" Width="75" />
+            <DataGridTextColumn Header="Tutar / Adet" Binding="{Binding TotalAmount, StringFormat={}{0:N2}}" Width="120" />
+            <DataGridTextColumn Header="Durum" Binding="{Binding Status}" Width="100" />
+            <DataGridTextColumn Header="Tarih" Binding="{Binding Date, StringFormat={}{0:dd.MM.yyyy HH:mm}}" Width="135" />
+          </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- 9. HARDWARE & LABEL DESIGNER -->
+        <Grid>
+          <Grid.Style>
+            <Style TargetType="Grid">
+              <Setter Property="Visibility" Value="Collapsed" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding ActiveModuleId}" Value="Hardware">
+                  <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </Grid.Style>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <Border Grid.Column="0" Style="{StaticResource SurfacePanel}" Margin="0,0,12,0">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Top" Text="Algılanan Barkod Donanımları (HID / COM)" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,10" />
+              <DataGrid ItemsSource="{Binding HardwareDevices}">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Cihaz" Binding="{Binding Name}" Width="*" />
+                  <DataGridTextColumn Header="Tür" Binding="{Binding ConnectionType}" Width="100" />
+                  <DataGridTextColumn Header="Durum" Binding="{Binding Status}" Width="140" />
+                </DataGrid.Columns>
+              </DataGrid>
+            </DockPanel>
+          </Border>
+          <Border Grid.Column="1" Style="{StaticResource SurfacePanel}">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+                <TextBlock Text="RAW Termal Etiket Önizleme (ZPL II / EPL / ESC-POS)" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <Button Content="Önizlemeyi Yenile" Style="{StaticResource SecondaryButton}" Command="{Binding RefreshLabelPreviewCommand}" Margin="12,0,0,0" />
+              </StackPanel>
+              <TextBox Text="{Binding LabelPreviewCommand, Mode=OneWay}"
+                       IsReadOnly="True"
+                       AcceptsReturn="True"
+                       Height="Auto"
+                       VerticalAlignment="Stretch"
+                       VerticalContentAlignment="Top"
+                       FontFamily="Cascadia Mono, Consolas"
+                       FontSize="12" />
+            </DockPanel>
+          </Border>
+        </Grid>
+
+        <!-- 10. ADMIN & BACKUP CENTER -->
+        <DockPanel>
+          <DockPanel.Style>
+            <Style TargetType="DockPanel">
+              <Setter Property="Visibility" Value="Collapsed" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding ActiveModuleId}" Value="Admin">
+                  <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </DockPanel.Style>
+          <Border DockPanel.Dock="Top" Style="{StaticResource SurfacePanel}" Margin="0,0,0,12" Padding="12">
+            <StackPanel Orientation="Horizontal">
+              <Button Content="SHA-256 Doğrulamalı Yedek Al (.treadixbak)" Style="{StaticResource PrimaryButton}" Command="{Binding CreateEncryptedBackupCommand}" Margin="0,0,10,0" />
+              <TextBlock Text="Yedekler %LOCALAPPDATA%\Treadix\backups altında saklanır." VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextSecondary}" />
+            </StackPanel>
+          </Border>
+          <DataGrid ItemsSource="{Binding AuditLogs}">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Zaman" Binding="{Binding Timestamp, StringFormat={}{0:dd.MM.yyyy HH:mm:ss}}" Width="155" />
+              <DataGridTextColumn Header="Kullanıcı" Binding="{Binding Username}" Width="110" />
+              <DataGridTextColumn Header="Kategori" Binding="{Binding Category}" Width="110" />
+              <DataGridTextColumn Header="İşlem" Binding="{Binding Action}" Width="150" />
+              <DataGridTextColumn Header="Modül" Binding="{Binding Module}" Width="120" />
+              <DataGridTextColumn Header="Detay" Binding="{Binding NewValuesJson}" Width="*" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
+      </Grid>
+    </DockPanel>
+  </Grid>
 </Window>
