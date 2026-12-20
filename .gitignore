@@ -1,0 +1,56 @@
+# Build results
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+artifacts/
+publish/
+
+# Visual Studio / Rider / VS Code
+.vs/
+.idea/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.userprefs
+*.swp
+
+# NuGet & Test Results
+*.nupkg
+*.snupkg
+TestResults/
+coverage/
+*.trx
+*.coverage
+*.coveragexml
+
+# Local Secrets & Runtime Data
+appsettings.Development.json
+appsettings.Local.json
+*.env
+.env*
+*.db
+*.sqlite
+*.sqlite3
+*.treadixbak
+*.key
+*.pem
+*.pfx
+*.lic
+secrets.json
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
