@@ -173,4 +173,64 @@ public sealed class PdfDocumentGenerator
         renderer.PdfDocument.Save(ms, closeStream: false);
         return ms.ToArray();
     }
+
+    public byte[] GenerateStockSummaryReportPdf(string title, IReadOnlyList<(string Warehouse, string Code, string Brand, string TireSize, int Qty, int MinStock)> rows)
+    {
+        var doc = new Document();
+        doc.Info.Title = title;
+        doc.Info.Author = "Treadix";
+
+        var section = doc.AddSection();
+        section.PageSetup.PageFormat = PageFormat.A4;
+        section.PageSetup.LeftMargin = Unit.FromCentimeter(1.5);
+        section.PageSetup.RightMargin = Unit.FromCentimeter(1.5);
+
+        var h = section.AddParagraph($"TREADIX — {title.ToUpperInvariant()}");
+        h.Format.Font.Name = "Segoe UI";
+        h.Format.Font.Size = 13;
+        h.Format.Font.Bold = true;
+        h.Format.SpaceAfter = Unit.FromPoint(6);
+
+        var sub = section.AddParagraph($"Oluşturma Tarihi: {DateTime.Now:dd.MM.yyyy HH:mm}   |   Toplam Satır: {rows.Count}");
+        sub.Format.Font.Name = "Segoe UI";
+        sub.Format.Font.Size = 9;
+        sub.Format.SpaceAfter = Unit.FromPoint(8);
+
+        var table = section.AddTable();
+        table.Borders.Width = 0.5;
+        table.Borders.Color = Colors.LightGray;
+        table.Format.Font.Name = "Segoe UI";
+        table.Format.Font.Size = 8.5;
+
+        table.AddColumn(Unit.FromCentimeter(3.5));
+        table.AddColumn(Unit.FromCentimeter(3.5));
+        table.AddColumn(Unit.FromCentimeter(2.8));
+        table.AddColumn(Unit.FromCentimeter(4.4));
+        table.AddColumn(Unit.FromCentimeter(1.8));
+        table.AddColumn(Unit.FromCentimeter(1.8));
+
+        var hdr = table.AddRow();
+        hdr.HeadingFormat = true;
+        hdr.Shading.Color = Colors.WhiteSmoke;
+        hdr.Format.Font.Bold = true;
+        var cols = new[] { "Depo", "Ürün Kodu", "Marka", "Ebat", "Mevcut", "Min." };
+        for (var i = 0; i < cols.Length; i++) hdr.Cells[i].AddParagraph(cols[i]);
+
+        foreach (var r in rows)
+        {
+            var row = table.AddRow();
+            row.Cells[0].AddParagraph(r.Warehouse);
+            row.Cells[1].AddParagraph(r.Code);
+            row.Cells[2].AddParagraph(r.Brand);
+            row.Cells[3].AddParagraph(r.TireSize);
+            row.Cells[4].AddParagraph(r.Qty.ToString()).Format.Alignment = ParagraphAlignment.Right;
+            row.Cells[5].AddParagraph(r.MinStock.ToString()).Format.Alignment = ParagraphAlignment.Right;
+        }
+
+        var renderer = new PdfDocumentRenderer { Document = doc };
+        renderer.RenderDocument();
+        using var ms = new MemoryStream();
+        renderer.PdfDocument.Save(ms, closeStream: false);
+        return ms.ToArray();
+    }
 }

@@ -60,7 +60,8 @@ public sealed class TabularExportImportService
         return Task.Run<IReadOnlyList<Dictionary<string, string>>>(() =>
         {
             ct.ThrowIfCancellationRequested();
-            using var workbook = new XLWorkbook(filePath);
+            using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var workbook = new XLWorkbook(fs);
             var ws = workbook.Worksheets.First();
             var range = ws.RangeUsed();
             if (range is null) return [];
