@@ -1,11 +1,8 @@
-# Treadix C# — Next Steps
+# Treadix — Sonraki Adımlar
 
-1. **Complete Phase 01 (Foundation):**
-   - Create `Directory.Build.props`, `Directory.Packages.props` (Central Package Management), and `Treadix.sln` with all 9 projects.
-   - Configure verified .NET 10-compatible NuGet packages (`CommunityToolkit.Mvvm`, `Npgsql`, `Npgsql.EntityFrameworkCore.PostgreSQL`, `Microsoft.EntityFrameworkCore.Sqlite`, `Dapper`, `FluentValidation`, `PDFsharp-MigraDoc`, `ClosedXML`, `CsvHelper`, `ZXing.Net`, `Serilog`, `xUnit`).
-   - Add GitHub repository templates (`README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`, GitHub Actions CI workflow, Issue/PR templates).
-   - Verify clean `dotnet build` (Debug & Release) and `dotnet test`.
-2. **Proceed to Phase 02 (Domain & Core Business Logic):**
-   - Implement all 21 database entities, enums, `TireSizeParser`, `DotCodeParser`, `FinancialCalculator`, domain events, and service contracts with full unit test coverage.
-3. **Await User Decision on GitHub Remote Name:**
-   - `Cihanak1/Treadix` is occupied by the Next.js cloud server; once user approves a name (e.g., `Cihanak1/Treadix-Desktop`), create the private repo and push.
+1. **DevExpress Kurulumu Sonrası:** Resmi DevExpress WinForms (v25.2.3+ veya v26.1) kurulduğunda `src/Treadix.Desktop.DevExpress` projesi oluşturulacak; `FluentDesignForm`, `AccordionControl`, `GridControl`, `LayoutControl` ve `ChartControl` ile tüm ana ekranlar mevcut servislere bağlanacaktır.
+2. **Kurulum Beklenirken Devam Edilecek İşler:**
+   - Satın alma, satış, transfer ve fiziksel sayım belgeleri için tam CRUD ve filtreleme servislerinin genişletilmesi.
+   - Stok hareket raporu ve cari bakiye güncelleme senaryolarının eklenmesi.
+   - Test kapsamının 50+ otomatik teste çıkarılması.
+3. **Sunum Hazırlığı:** DevExpress ekran görüntüleri, PostgreSQL kurulum adımları ve akademik sunum senaryosunun tamamlanması.

@@ -1,15 +1,15 @@
-# Treadix C# — Automated Test Report
+# Treadix — Otomatik Test Raporu
 
-- **Last Verified Run:** 2026-12-20 (`Release` configuration, .NET 10.0.12)
-- **Result:** **38 / 38 PASS** (`0 Failed`, `0 Skipped`, `0 Warnings`, `0 Errors`)
+- **Son Doğrulama:** 20.12.2026 (`Release`, .NET 10.0.12)
+- **Sonuç:** **38 / 38 Başarılı** (0 Başarısız, 0 Atlanan, 0 Uyarı, 0 Hata)
 
-| Test Suite | Tests | Status | Key Coverage |
+| Test Sınıfı | Test Sayısı | Durum | Kapsam |
 |---|---:|---|---|
-| `SolutionSmokeTests` | 1 | PASS | .NET 10 runtime verification |
-| `TireSizeParserTests` | 13 | PASS | `205/55R16 91V`, `205 55 16` legacy regression, `195R14C`, `215/75R17.5`, compact formats, invalid bounds |
-| `DotCodeParserTests` | 7 | PASS | `WWYY` week/year extraction, empty default, out-of-range rejection |
-| `FinancialCalculatorTests` | 3 | PASS | Decimal `AwayFromZero` rounding, discount + VAT, document totals, profit margin |
-| `SecurityCoreTests` | 3 | PASS | Verified legacy `schema.sql` PBKDF2-10k hash, v2 100k hash, RSA-2048 token signing & tamper rejection |
-| `EndToEndCoreTests` | 6 | PASS | Atomic Purchase/Sale/Cancel/Transfer stock workflows, real Dashboard metrics, ZPL/EPL/ESC-POS + path traversal block, ZXing Code128/QR, PDFsharp `%PDF-`, ClosedXML/UTF-8 BOM CSV, AES-256-GCM `.treadixbak` |
-| `CoreServicesAndRbacTests` | 4 | PASS | 6-entity `MasterDataService` + FluentValidation, `ProductCatalogService` + analytics, `AuthAndRbacService` legacy hash auto-upgrade + Role Permission Matrix regression, `ProductBulkImportService` (Full Excel + Quick Stock) |
-| `Synthetic10KBenchmarkTests` | 1 | PASS | 10,006-product paged load (149 ms), tire size search (58 ms), barcode lookup (66 ms) |
+| `SolutionSmokeTests` | 1 | Başarılı | .NET 10 çalışma zamanı kontrolü |
+| `TireSizeParserTests` | 13 | Başarılı | `205/55R16 91V`, `205 55 16` (eski C++ hatası regresyonu), `195R14C`, `215/75R17.5`, kompakt formatlar |
+| `DotCodeParserTests` | 7 | Başarılı | `HHYY` hafta/yıl ayrıştırma ve sınır kontrolleri |
+| `FinancialCalculatorTests` | 3 | Başarılı | `decimal` yuvarlama, iskonto, KDV, belge toplamı, kâr oranı |
+| `SecurityCoreTests` | 3 | Başarılı | Eski `schema.sql` PBKDF2-10k hash doğrulaması, yeni v2 100k hash, RSA-2048 token imzalama ve kurcalama testi |
+| `EndToEndCoreTests` | 6 | Başarılı | Alış/satış/iptal/transfer stok akışları, Dashboard, ZPL/EPL/ESC-POS + path traversal engeli, ZXing, PDFsharp, ClosedXML/CSV, AES-256-GCM yedekleme |
+| `CoreServicesAndRbacTests` | 4 | Başarılı | 6 Master Data CRUD + FluentValidation, Ürün Kataloğu/Analitik, RBAC rol izin matrisi regresyonu, Excel toplu aktarım |
+| `Synthetic10KBenchmarkTests` | 1 | Başarılı | 10.006 üründe sayfalama (149 ms), ebat arama (58 ms), barkod arama (66 ms) |

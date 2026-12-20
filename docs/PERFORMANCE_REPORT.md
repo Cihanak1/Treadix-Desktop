@@ -1,16 +1,16 @@
-# Treadix C# — Performance Benchmark Report (Measured)
+# Treadix — Performans Ölçüm Raporu
 
-**Environment:** Windows x64, .NET 10.0.12 Runtime, Release Build, Isolated SQLite In-Memory (30,000 rows: 10,000 products + 10,000 barcodes + 10,000 warehouse stocks)
+**Test Ortamı:** Windows x64, .NET 10.0.12, Release derleme, izole SQLite bellek içi veritabanı (10.000 ürün + 10.000 barkod + 10.000 stok = 30.000 satır)
 
-| Metric | Target | Measured (C# .NET 10) | Status |
+| Ölçüm | Hedef | Ölçülen Değer (C# .NET 10) | Durum |
 |---|---|---|---|
-| 10,000 Products + Barcodes + Stocks Bulk Seed | Reference | **3,935 ms** | Measured |
-| 10,006 Products Paged Grid Load (Page 1, 50 rows) | < 250 ms | **149 ms** | **PASS** |
-| Tire Size Smart Search (`205/55R16` over 10,006 items) | < 100 ms | **58 ms** | **PASS** |
-| Exact Barcode Lookup (`8695000007777` over 10,006 items) | < 100 ms | **66 ms** | **PASS** |
-| Reference WPF Cold Startup + Demo DB Init | < 3,500 ms | **3,111 ms** | Measured |
-| Reference WPF Working Set RAM | < 220 MB | **190.3 MB** | Measured |
-| Commercial PDF Invoice Generation (`PDFsharp + MigraDoc`) | < 500 ms | **404 ms** | **PASS** |
-| Encrypted `.treadixbak` v2 Round-Trip (AES-256-GCM + SHA-256) | < 250 ms | **90 ms** | **PASS** |
+| 10.000 ürün + barkod + stok toplu yükleme | Referans | **3.935 ms** | Ölçüldü |
+| 10.006 ürün içinde ilk sayfa yükleme (50 satır) | < 250 ms | **149 ms** | Başarılı |
+| Lastik ebadı araması (`205/55R16`, 51 eşleşme) | < 100 ms | **58 ms** | Başarılı |
+| Birebir barkod sorgusu (`8695000007777`) | < 100 ms | **66 ms** | Başarılı |
+| Referans WPF soğuk açılış + demo DB hazırlığı | < 3.500 ms | **3.111 ms** | Ölçüldü |
+| Referans WPF bellek kullanımı (Working Set) | < 220 MB | **190,3 MB** | Ölçüldü |
+| Ticari belge PDF üretimi (`PDFsharp + MigraDoc`) | < 500 ms | **404 ms** | Başarılı |
+| Şifreli `.treadixbak` arşiv yazma ve doğrulama | < 250 ms | **90 ms** | Başarılı |
 
-*PostgreSQL + DevExpress WinForms UI benchmarks will be added once DevExpress WinForms is installed and PostgreSQL server is connected.*
+*PostgreSQL ve DevExpress WinForms ekran ölçümleri kurulum tamamlandığında bu tabloya eklenecektir.*
