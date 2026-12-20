@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Treadix.Domain.Entities;
 using Treadix.Domain.Enums;
 using Treadix.Domain.Events;
+using Treadix.Domain.Finance;
 using Treadix.Infrastructure.Database;
 
 namespace Treadix.Infrastructure.Services;
@@ -69,6 +70,19 @@ public sealed class DocumentWorkflowService
 
         sale.Status = DocumentStatus.Confirmed;
         sale.UpdatedAt = DateTimeOffset.UtcNow;
+
+        if (sale.CustomerId.HasValue)
+        {
+            var customer = await _db.Customers.FirstOrDefaultAsync(c => c.Id == sale.CustomerId.Value, ct);
+            if (customer is not null)
+            {
+                var saleTotal = FinancialCalculator.CalculateDocumentTotals(
+                    sale.Items.Select(i => FinancialCalculator.CalculateLine(i.Quantity, i.UnitPrice, i.DiscountRate, i.VatRate))).GrandTotal;
+                customer.Balance = FinancialCalculator.RoundCurrency(customer.Balance + saleTotal);
+                customer.UpdatedAt = DateTimeOffset.UtcNow;
+            }
+        }
+
         await _db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
@@ -92,6 +106,18 @@ public sealed class DocumentWorkflowService
                     item.ProductId, sale.WarehouseId, actorUserId,
                     StockMovementType.Return, item.Quantity,
                     $"Satış İptal İadesi #{sale.Id}", saleId: sale.Id, ct: ct);
+            }
+
+            if (sale.CustomerId.HasValue)
+            {
+                var customer = await _db.Customers.FirstOrDefaultAsync(c => c.Id == sale.CustomerId.Value, ct);
+                if (customer is not null)
+                {
+                    var saleTotal = FinancialCalculator.CalculateDocumentTotals(
+                        sale.Items.Select(i => FinancialCalculator.CalculateLine(i.Quantity, i.UnitPrice, i.DiscountRate, i.VatRate))).GrandTotal;
+                    customer.Balance = FinancialCalculator.RoundCurrency(customer.Balance - saleTotal);
+                    customer.UpdatedAt = DateTimeOffset.UtcNow;
+                }
             }
         }
 
