@@ -23,3 +23,12 @@ Bu belge, Fırat Üniversitesi Yazılım Mühendisliği 2. sınıf proje sunumun
    - Müşteri tahsilatı kaydedilerek cari bakiye düşürülür; dönemlik brüt kâr ve marj raporu hesaplanır; `PDFsharp + MigraDoc` ile ticari fatura PDF'i ve `ClosedXML` ile `.xlsx` ürün listesi üretilir.
 6. **Senaryo 6 — ZPL II Termal Etiket ve Şifreli Yedekleme Doğrulaması:**
    - Bir lastik için ZPL II / EPL / ESC-POS etiket komutu üretilir; ardından SHA-256 doğrulamalı ve AES-256-GCM şifreli `.treadixbak` yedeği alınıp bütünlük doğrulaması gösterilir.
+
+> **Otomatik Doğrulama:** Yukarıdaki 6 senaryonun tamamı `tests/Treadix.Tests/Integration/AcademicDemoScenariosTests.cs` içinde gerçek servisler üzerinde uçtan uca test edilmektedir.
+
+## Hocaya Kısa Sunum Özeti (Sözlü Anlatım Akışı)
+
+1. **Problem ve Mimari:** Lastik bayilerinde ebat (`205/55R16 91V`), DOT üretim haftası (`1226`), çoklu depo ve cari bakiye takibi el ile yapıldığında hata çıkar. Treadix bu süreci tek masaüstü uygulamasında, UI'dan tamamen ayrılmış katmanlı C# (.NET 10) mimarisiyle çözer.
+2. **Veri Güvenliği ve Bütünlük:** Satış onaylandığında stok düşüşü, stok hareketi kaydı ve müşteri cari bakiyesi aynı veritabanı transaction'ı içinde güncellenir; stok yetersizse tüm işlem geri alınır (rollback). Parolalar PBKDF2-HMAC-SHA256 ile saklanır, sorgular parametrelidir.
+3. **Gerçek Veritabanı ve Performans:** Şema 21+ tablo olarak gerçek PostgreSQL 16 üzerinde test edilmiştir. 10.000+ sentetik üründe sayfalama 149 ms, ebat arama 58 ms, barkod arama 66 ms sürmektedir.
+4. **Raporlama ve Donanım:** PDFsharp ile fatura/stok raporu, ClosedXML ile Excel aktarım, ZPL II ile termal barkod etiketi ve AES-256-GCM ile şifreli yedekleme desteklenir.
