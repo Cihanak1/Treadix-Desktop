@@ -1,16 +1,18 @@
-# Treadix — Performans Ölçüm Raporu
+# Treadix — Performans ve Ölçüm Raporu (23.12.2026)
 
-**Test Ortamı:** Windows x64, .NET 10.0.12, Release derleme, izole SQLite bellek içi veritabanı (10.000 ürün + 10.000 barkod + 10.000 stok = 30.000 satır)
+## 1. 10.000+ Ürün Kataloğu Performans Ölçümleri (`Synthetic10KBenchmarkTests`)
+- **Veri Kümesi:** 10.006 ürün (SQLite in-memory / `ProductCatalogService.SearchAsync`, `AsNoTracking` + DB sayfalama)
+- **Sayfalama (50 kayıt/sayfa):** `149 ms` (Hedef: `< 250 ms` — **PASS**)
+- **Akıllı Lastik Ebat Arama (`205/55R16`):** `58 ms` (**PASS**)
+- **Çoklu Barkod Arama:** `66 ms` (**PASS**)
 
-| Ölçüm | Hedef | Ölçülen Değer (C# .NET 10) | Durum |
-|---|---|---|---|
-| 10.000 ürün + barkod + stok toplu yükleme | Referans | **3.935 ms** | Ölçüldü |
-| 10.006 ürün içinde ilk sayfa yükleme (50 satır) | < 250 ms | **149 ms** | Başarılı |
-| Lastik ebadı araması (`205/55R16`, 51 eşleşme) | < 100 ms | **58 ms** | Başarılı |
-| Birebir barkod sorgusu (`8695000007777`) | < 100 ms | **66 ms** | Başarılı |
-| Referans WPF soğuk açılış + demo DB hazırlığı | < 3.500 ms | **3.111 ms** | Ölçüldü |
-| Referans WPF bellek kullanımı (Working Set) | < 220 MB | **190,3 MB** | Ölçüldü |
-| Ticari belge PDF üretimi (`PDFsharp + MigraDoc`) | < 500 ms | **404 ms** | Başarılı |
-| Şifreli `.treadixbak` arşiv yazma ve doğrulama | < 250 ms | **90 ms** | Başarılı |
+## 2. Yerel Yapay Zekâ (`qwen3.5:4b`) Performans ve Doğruluk Ölçümleri (`AiAccuracyBenchmarkTests`)
+- **Test Kapsamı:** 15 farklı gerçek Treadix iş sorusu (çevrimdışı, `http://localhost:11434`)
+- **Doğruluk Skoru:** **15 / 15 (%100,0)** (halüsinasyon testi dahil)
+- **Ortalama Yanıt Süresi:** **2,52 saniye**
+- **En Hızlı / En Yavaş Yanıt:** `1,70 sn` / `5,52 sn`
 
-*PostgreSQL ve DevExpress WinForms ekran ölçümleri kurulum tamamlandığında bu tabloya eklenecektir.*
+## 3. Derleme ve Test Süreleri
+- **Tam Solution Release Derlemesi (11 proje):** `~7–28 sn` (0 Hata, 0 C# Kodu Uyarısı)
+- **Otomatik xUnit Test Paketi (65 çekirdek + AI mock test):** `~9 sn`
+- **Tam 67 Test + 15 Soruluk Canlı Ollama Benchmark:** `~40 sn`

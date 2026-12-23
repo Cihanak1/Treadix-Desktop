@@ -290,6 +290,10 @@ def build_docx():
         "(4) Parola özetleri, tuz değerleri ve bağlantı dizeleri modele asla gönderilmez; (5) Prompt injection ve yazma girişimleri "
         "otomatik engellenir; (6) Finansal hesaplamalar modele değil deterministik FinancialLedgerService ve DashboardService "
         "servislerine yaptırılır. Ollama kapalı olduğunda Treadix'in diğer tüm modülleri kesintisiz çalışmaya devam eder.")
+    add_body(doc,
+        "Gerçek yerel qwen3.5:4b modeli üzerinde yürütülen 15 soruluk doğruluk testinde (kritik stok, günlük/aylık satış, "
+        "brüt kâr, müşteri borçları, depo dağılımı, ebat sorgusu, olmayan ebat halüsinasyon testi ve kullanım kılavuzu) "
+        "15/15 (%100,0) doğruluk ve 2,52 saniye ortalama yanıt süresi (en hızlı 1,70 sn, en yavaş 5,52 sn) elde edilmiştir.")
 
     add_h2(doc, "3.2. Veritabanı Tasarımı (ER Diyagramı)")
     add_body(doc,
@@ -305,6 +309,8 @@ def build_docx():
         "tarihi, tablo başlıkları, finansal ara toplam/iskonto/KDV/genel toplam alanları ve 'Sayfa X / Y' alt bilgisi içeren "
         "ticari fatura ve depo stok PDF raporları üretir. Ayrıca ClosedXML ile .xlsx Excel ürün kataloğu ve cari hesap ekstresi "
         "dışa/içe aktarımı, CsvHelper ile UTF-8 BOM destekli CSV aktarımı desteklenir.")
+    add_figure(doc, os.path.join(OUT_DIR, "sample_invoice_preview.png"),
+               "Şekil 3.4: Treadix PDFsharp + MigraDoc Gerçek Satış Faturası PDF Çıktı Örneği", width_in=5.2)
 
     # ── 4. PROJEDE ÖNGÖRÜLEN EKSİKLİKLER ─────────────────────────────────
     add_h1(doc, "4. PROJEDE ÖNGÖRÜLEN EKSİKLİKLER")

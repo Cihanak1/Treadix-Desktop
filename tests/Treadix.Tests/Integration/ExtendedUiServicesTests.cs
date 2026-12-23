@@ -87,5 +87,12 @@ public sealed class ExtendedUiServicesTests
         Assert.Equal((byte)'P', bytes[1]);
         Assert.Equal((byte)'D', bytes[2]);
         Assert.Equal((byte)'F', bytes[3]);
+
+        // Akademik rapor ve teslim paketi için gerçek örnek PDF çıktısını kaydet
+        var reportDir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "docs", "report"));
+        if (Directory.Exists(reportDir))
+        {
+            File.WriteAllBytes(Path.Combine(reportDir, "Treadix_Ornek_Satis_Faturasi.pdf"), bytes);
+        }
     }
 }
