@@ -228,4 +228,35 @@ public sealed class ProductCatalogService
             productId, totalStock, totalValue, totalSold,
             recent.FirstOrDefault()?.MovedAt, breakdown, recent);
     }
+
+    public async Task<Product?> GetByIdAsync(long productId, CancellationToken ct = default) =>
+        await _db.Products.AsNoTracking()
+            .Include(p => p.Brand)
+            .Include(p => p.Pattern)
+            .Include(p => p.Season)
+            .Include(p => p.Barcodes)
+            .FirstOrDefaultAsync(p => p.Id == productId, ct);
+
+    public async Task<bool> DeleteOrDeactivateAsync(long productId, long actorUserId, CancellationToken ct = default)
+    {
+        var product = await _db.Products.FirstOrDefaultAsync(p => p.Id == productId, ct)
+            ?? throw new InvalidOperationException($"Ürün #{productId} bulunamadı.");
+
+        var hasHistory = await _db.StockMovements.AsNoTracking().AnyAsync(m => m.ProductId == productId, ct)
+            || await _db.SaleItems.AsNoTracking().AnyAsync(i => i.ProductId == productId, ct)
+            || await _db.PurchaseOrderItems.AsNoTracking().AnyAsync(i => i.ProductId == productId, ct);
+
+        if (hasHistory)
+        {
+            product.Active = false;
+            product.UpdatedAt = DateTimeOffset.UtcNow;
+            await _db.SaveChangesAsync(ct);
+            _messenger.Send(new ProductUpdatedEvent(product.Id, product.Code, actorUserId, DateTimeOffset.UtcNow));
+            return false; // Pasife alındı
+        }
+
+        _db.Products.Remove(product);
+        await _db.SaveChangesAsync(ct);
+        return true; // Kalıcı silindi
+    }
 }

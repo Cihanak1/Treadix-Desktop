@@ -32,6 +32,37 @@ public sealed record StockMovementReportResult(
     int TotalOutQuantity,
     int NetChange);
 
+public sealed record WarehouseStockRowDto(
+    long ProductId,
+    long WarehouseId,
+    string WarehouseName,
+    string ProductCode,
+    string BrandName,
+    string TireSize,
+    int Quantity,
+    int MinimumStock,
+    decimal PurchasePrice,
+    decimal SalePrice);
+
+public sealed record TransferSummaryDto(
+    long Id,
+    string SourceWarehouseName,
+    string DestinationWarehouseName,
+    DocumentStatus Status,
+    int ItemCount,
+    int TotalQuantity,
+    DateTimeOffset TransferredAt,
+    string? Note);
+
+public sealed record InventoryCountSummaryDto(
+    long Id,
+    string WarehouseName,
+    DocumentStatus Status,
+    int ItemCount,
+    int TotalDifference,
+    DateTimeOffset CountedAt,
+    string? Note);
+
 public sealed class StockMovementReportService
 {
     private readonly TreadixDbContext _db;
@@ -113,5 +144,90 @@ public sealed class StockMovementReportService
 
         await _db.SaveChangesAsync(ct);
         return customer.Balance;
+    }
+
+    public async Task<IReadOnlyList<WarehouseStockRowDto>> GetWarehouseStockOverviewAsync(
+        long? warehouseId = null,
+        string? search = null,
+        bool criticalOnly = false,
+        CancellationToken ct = default)
+    {
+        var q = _db.Stocks.AsNoTracking()
+            .Include(s => s.Product).ThenInclude(p => p!.Brand)
+            .Include(s => s.Warehouse)
+            .Where(s => s.Product != null && s.Product.Active)
+            .AsQueryable();
+
+        if (warehouseId is > 0)
+            q = q.Where(s => s.WarehouseId == warehouseId.Value);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToUpperInvariant();
+            q = q.Where(s =>
+                s.Product!.Code.ToUpper().Contains(term)
+                || (s.Product.Brand != null && s.Product.Brand.Name.ToUpper().Contains(term))
+                || (s.Warehouse != null && s.Warehouse.Name.ToUpper().Contains(term)));
+        }
+
+        if (criticalOnly)
+            q = q.Where(s => s.Quantity <= s.Product!.MinimumStock || s.Quantity <= 4);
+
+        var rows = await q
+            .OrderBy(s => s.Warehouse!.Name)
+            .ThenBy(s => s.Product!.Code)
+            .ToListAsync(ct);
+
+        return rows.Select(s => new WarehouseStockRowDto(
+            s.ProductId,
+            s.WarehouseId,
+            s.Warehouse?.Name ?? "-",
+            s.Product!.Code,
+            s.Product.Brand?.Name ?? "-",
+            Domain.Parsing.TireSizeParser.Format(s.Product.Width, s.Product.Height, s.Product.Radius, s.Product.LoadIndex, s.Product.SpeedIndex),
+            s.Quantity,
+            s.Product.MinimumStock,
+            s.Product.PurchasePrice,
+            s.Product.SalePrice)).ToList();
+    }
+
+    public async Task<IReadOnlyList<TransferSummaryDto>> GetTransfersAsync(CancellationToken ct = default)
+    {
+        var rows = await _db.Transfers.AsNoTracking()
+            .Include(t => t.SourceWarehouse)
+            .Include(t => t.DestinationWarehouse)
+            .Include(t => t.Items)
+            .OrderByDescending(t => t.TransferredAt)
+            .Take(200)
+            .ToListAsync(ct);
+
+        return rows.Select(t => new TransferSummaryDto(
+            t.Id,
+            t.SourceWarehouse?.Name ?? "-",
+            t.DestinationWarehouse?.Name ?? "-",
+            t.Status,
+            t.Items.Count,
+            t.Items.Sum(i => i.Quantity),
+            t.TransferredAt,
+            t.Note)).ToList();
+    }
+
+    public async Task<IReadOnlyList<InventoryCountSummaryDto>> GetInventoryCountsAsync(CancellationToken ct = default)
+    {
+        var rows = await _db.InventoryCounts.AsNoTracking()
+            .Include(i => i.Warehouse)
+            .Include(i => i.Items)
+            .OrderByDescending(i => i.CountedAt)
+            .Take(200)
+            .ToListAsync(ct);
+
+        return rows.Select(i => new InventoryCountSummaryDto(
+            i.Id,
+            i.Warehouse?.Name ?? "-",
+            i.Status,
+            i.Items.Count,
+            i.Items.Sum(x => x.CountedQuantity - x.CurrentQuantity),
+            i.CountedAt,
+            i.Note)).ToList();
     }
 }
