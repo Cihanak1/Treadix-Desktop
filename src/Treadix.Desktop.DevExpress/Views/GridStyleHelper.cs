@@ -25,8 +25,10 @@ public static class GridStyleHelper
         view.OptionsView.EnableAppearanceEvenRow = true;
         view.OptionsView.ColumnAutoWidth = true;
         view.OptionsView.RowAutoHeight = false;
-        view.RowHeight = 30;
-        view.ColumnPanelRowHeight = 34;
+        view.RowHeight = 32;
+        view.ColumnPanelRowHeight = 36;
+        view.OptionsBehavior.AllowPixelScrolling = DefaultBoolean.True;
+        view.OptionsHint.ShowCellHints = true;
         view.OptionsSelection.EnableAppearanceFocusedCell = editable;
         view.OptionsSelection.MultiSelect = false;
         view.OptionsFind.AlwaysVisible = false;

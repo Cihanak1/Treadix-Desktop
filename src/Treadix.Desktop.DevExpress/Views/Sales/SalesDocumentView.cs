@@ -15,7 +15,10 @@ public sealed class SalesDocumentView : BaseModuleControl
 {
     private readonly GridControl _grid = new();
     private readonly GridView _view = new();
+    private readonly GridControl _gridLines = new();
+    private readonly GridView _viewLines = new();
     private readonly ComboBoxEdit _cmbStatus = new();
+    private readonly LabelControl _lblSummaryStrip = new();
 
     public override string ModuleTitle => "Satış İşlemleri";
     public override string ModuleSubtitle => "Çok kalemli satış belgeleri, stok yeterlilik kontrolü, atomik onay/iptal ve PDF fatura çıktısı";
@@ -51,10 +54,22 @@ public sealed class SalesDocumentView : BaseModuleControl
 
         GridStyleHelper.ConfigureEnterpriseGrid(_grid, _view);
         _view.RowCellStyle += OnRowCellStyle;
+        _view.FocusedRowChanged += async (_, _) => await LoadSelectedSaleLinesAsync();
 
-        var host = new PanelControl { Dock = DockStyle.Fill, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(12, 4, 12, 8) };
+        var summaryBar = new PanelControl { Dock = DockStyle.Top, Height = 42, BorderStyle = BorderStyles.Simple, Padding = new Padding(12, 8, 12, 8) };
+        _lblSummaryStrip.Dock = DockStyle.Fill;
+        _lblSummaryStrip.Font = new Font("Consolas", 9.5f, FontStyle.Bold);
+        summaryBar.Controls.Add(_lblSummaryStrip);
+
+        var detailBox = new GroupControl { Text = "Seçili Satış Belgesi Kalemleri", Dock = DockStyle.Bottom, Height = 175, Padding = new Padding(6) };
+        GridStyleHelper.ConfigureEnterpriseGrid(_gridLines, _viewLines);
+        detailBox.Controls.Add(_gridLines);
+
+        var host = new PanelControl { Dock = DockStyle.Fill, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(12, 6, 12, 6) };
         host.Controls.Add(_grid);
         Controls.Add(host);
+        Controls.Add(detailBox);
+        Controls.Add(summaryBar);
         Controls.Add(toolbar);
     }
 
@@ -85,7 +100,43 @@ public sealed class SalesDocumentView : BaseModuleControl
             if (_view.Columns["Musteri"] is { } mc) mc.Caption = "Müşteri";
             if (_view.Columns["GenelToplam"] is { } tc) { tc.Caption = "Genel Toplam (₺)"; GridStyleHelper.FormatCurrencyColumn(_view, "GenelToplam"); }
             GridStyleHelper.FormatDateColumn(_view, "Tarih");
+
+            var today = DateTime.Today;
+            var todayTotal = result.Items.Where(s => s.Status == DocumentStatus.Confirmed && s.SoldAt.ToLocalTime().Date == today).Sum(s => s.GrandTotal);
+            var confirmedCount = result.Items.Count(s => s.Status == DocumentStatus.Confirmed);
+            var pendingCount = result.Items.Count(s => s.Status == DocumentStatus.Pending);
+            var totalRevenue = result.Items.Where(s => s.Status == DocumentStatus.Confirmed).Sum(s => s.GrandTotal);
+            _lblSummaryStrip.Text = $"Bugünkü Satış: {todayTotal:N2} ₺   |   Onaylı: {confirmedCount} belge   |   Bekleyen: {pendingCount} belge   |   Listelenen Toplam Ciro: {totalRevenue:N2} ₺";
+            await LoadSelectedSaleLinesAsync();
         });
+    }
+
+    private async Task LoadSelectedSaleLinesAsync()
+    {
+        var id = SelectedId;
+        if (!id.HasValue) { _gridLines.DataSource = null; return; }
+        try
+        {
+            using var scope = ScopeFactory.CreateScope();
+            var crud = scope.ServiceProvider.GetRequiredService<DocumentQueryAndCrudService>();
+            var detail = await crud.GetSaleDetailAsync(id.Value);
+            if (detail is null) { _gridLines.DataSource = null; return; }
+
+            _gridLines.DataSource = detail.Items.Select(i => new
+            {
+                SKU = i.Product?.Code ?? "-",
+                Marka = i.Product?.Brand?.Name ?? "-",
+                Ebat = i.Product is not null ? TireSizeParser.Format(i.Product.Width, i.Product.Height, i.Product.Radius, i.Product.LoadIndex, i.Product.SpeedIndex) : "-",
+                Miktar = i.Quantity,
+                BirimFiyat = i.UnitPrice,
+                Iskonto = i.DiscountRate,
+                Kdv = i.VatRate,
+                SatirToplam = Domain.Finance.FinancialCalculator.CalculateLine(i.Quantity, i.UnitPrice, i.DiscountRate, i.VatRate).TotalAmount
+            }).ToList();
+            GridStyleHelper.FormatCurrencyColumn(_viewLines, "BirimFiyat");
+            GridStyleHelper.FormatCurrencyColumn(_viewLines, "SatirToplam");
+        }
+        catch { }
     }
 
     private void OnRowCellStyle(object sender, RowCellStyleEventArgs e)

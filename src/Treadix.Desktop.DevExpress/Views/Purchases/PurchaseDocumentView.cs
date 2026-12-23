@@ -15,6 +15,7 @@ public sealed class PurchaseDocumentView : BaseModuleControl
 {
     private readonly GridControl _grid = new();
     private readonly GridView _view = new();
+    private readonly LabelControl _lblSummaryStrip = new();
 
     public override string ModuleTitle => "Alış İşlemleri";
     public override string ModuleSubtitle => "Tedarikçi satın alma siparişleri, maliyet hesaplama, stok girişi ve iptal yönetimi";
@@ -36,9 +37,15 @@ public sealed class PurchaseDocumentView : BaseModuleControl
         toolbar.Controls.Add(flow);
 
         GridStyleHelper.ConfigureEnterpriseGrid(_grid, _view);
-        var host = new PanelControl { Dock = DockStyle.Fill, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(12, 4, 12, 8) };
+        var summaryBar = new PanelControl { Dock = DockStyle.Top, Height = 42, BorderStyle = BorderStyles.Simple, Padding = new Padding(12, 8, 12, 8) };
+        _lblSummaryStrip.Dock = DockStyle.Fill;
+        _lblSummaryStrip.Font = new Font("Consolas", 9.5f, FontStyle.Bold);
+        summaryBar.Controls.Add(_lblSummaryStrip);
+
+        var host = new PanelControl { Dock = DockStyle.Fill, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(12, 6, 12, 8) };
         host.Controls.Add(_grid);
         Controls.Add(host);
+        Controls.Add(summaryBar);
         Controls.Add(toolbar);
     }
 
@@ -67,6 +74,11 @@ public sealed class PurchaseDocumentView : BaseModuleControl
             if (_view.Columns["Tedarikci"] is { } sc) sc.Caption = "Tedarikçi";
             if (_view.Columns["GenelToplam"] is { } tc) { tc.Caption = "Genel Toplam (₺)"; GridStyleHelper.FormatCurrencyColumn(_view, "GenelToplam"); }
             GridStyleHelper.FormatDateColumn(_view, "Tarih");
+
+            var confirmed = result.Items.Count(p => p.Status is DocumentStatus.Confirmed or DocumentStatus.Received);
+            var pending = result.Items.Count(p => p.Status == DocumentStatus.Pending);
+            var total = result.Items.Where(p => p.Status is DocumentStatus.Confirmed or DocumentStatus.Received).Sum(p => p.GrandTotal);
+            _lblSummaryStrip.Text = $"Toplam Belge: {result.TotalCount}   |   Onaylı: {confirmed}   |   Bekleyen: {pending}   |   Onaylı Alış Toplamı: {total:N2} ₺";
         });
     }
 

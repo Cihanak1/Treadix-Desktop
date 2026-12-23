@@ -35,7 +35,7 @@ public sealed class SettingsView : BaseModuleControl
         _preferences = preferences;
 
         _cmbTheme.Properties.TextEditStyle = global::DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
-        _cmbTheme.Properties.Items.AddRange(new object[] { "Light", "Dark" });
+        _cmbTheme.Properties.Items.AddRange(new object[] { "Açık Tema (WXI)", "Koyu Tema (WXI Darkness)" });
 
         _cmbLabelLang.Properties.TextEditStyle = global::DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
         _cmbLabelLang.Properties.Items.AddRange(new object[] { "ZPL", "EPL", "ESC-POS" });
@@ -89,7 +89,9 @@ public sealed class SettingsView : BaseModuleControl
     private void LoadFromStore()
     {
         var p = _preferences.Current;
-        _cmbTheme.EditValue = p.ThemeMode;
+        _cmbTheme.EditValue = string.Equals(p.ThemeMode, "Dark", StringComparison.OrdinalIgnoreCase)
+            ? "Koyu Tema (WXI Darkness)"
+            : "Açık Tema (WXI)";
         _chkDemoMode.Checked = p.DemoMode;
         _txtPgUrl.Text = p.DatabaseUrl;
         _txtPrinter.Text = p.DefaultPrinterName;
@@ -104,7 +106,7 @@ public sealed class SettingsView : BaseModuleControl
     private void SavePreferences()
     {
         var p = _preferences.Current;
-        p.ThemeMode = _cmbTheme.Text == "Dark" ? "Dark" : "Light";
+        p.ThemeMode = _cmbTheme.Text.Contains("Koyu", StringComparison.OrdinalIgnoreCase) ? "Dark" : "Light";
         p.DemoMode = _chkDemoMode.Checked;
         p.DatabaseProvider = _chkDemoMode.Checked ? "sqlite" : "postgresql";
         p.DatabaseUrl = _txtPgUrl.Text.Trim();

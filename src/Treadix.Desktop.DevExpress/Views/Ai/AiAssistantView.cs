@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Text;
+using System.Text.RegularExpressions;
 using DevExpress.XtraEditors;
 using Microsoft.Extensions.DependencyInjection;
 using Treadix.AI.Contracts;
@@ -9,7 +10,10 @@ using Treadix.Desktop.DevExpress.Services;
 
 namespace Treadix.Desktop.DevExpress.Views.Ai;
 
-public sealed class AiAssistantView : BaseModuleControl
+/// <summary>
+/// Modern, kart tabanlı, Markdown biçimlendirmeli, streaming ve tema uyumlu Treadix AI Asistan arayüzü.
+/// </summary>
+public sealed partial class AiAssistantView : BaseModuleControl
 {
     private readonly UserPreferencesStore _preferences;
     private readonly ChatHistoryRepository _historyRepo;
@@ -18,19 +22,23 @@ public sealed class AiAssistantView : BaseModuleControl
     private readonly ComboBoxEdit _cmbModels = new();
     private readonly LabelControl _lblHealth = new();
     private readonly LabelControl _lblTyping = new();
-    private readonly RichTextBox _rtbChat = new();
+    private readonly Panel _messagesScrollHost = new();
+    private readonly FlowLayoutPanel _messagesFlow = new();
     private readonly MemoEdit _txtInput = new();
     private readonly SimpleButton _btnSend;
     private readonly SimpleButton _btnStop;
-    private readonly SimpleButton _btnCopyLast;
 
     private List<ChatConversation> _conversations = [];
     private ChatConversation _activeConversation = new();
     private CancellationTokenSource? _streamCts;
-    private string _lastAssistantReply = string.Empty;
+    private RichTextBox? _activeStreamBox;
+    private PanelControl? _activeStreamCard;
+
+    [GeneratedRegex(@"\*\*(.+?)\*\*", RegexOptions.Compiled)]
+    private static partial Regex BoldRegex();
 
     public override string ModuleTitle => "Treadix AI Asistan";
-    public override string ModuleSubtitle => "Yerel Ollama (qwen3.5:4b) ile salt okunur, yetki kontrollü stok, satış ve finans asistanı";
+    public override string ModuleSubtitle => "Yerel yapay zekâ (Ollama) ile salt okunur, yetki kontrollü stok, satış ve finans asistanı";
 
     public AiAssistantView(
         IServiceScopeFactory scopeFactory,
@@ -47,46 +55,70 @@ public sealed class AiAssistantView : BaseModuleControl
         var split = new SplitContainerControl
         {
             Dock = DockStyle.Fill,
-            SplitterPosition = 250,
+            SplitterPosition = 264,
             FixedPanel = SplitFixedPanel.Panel1
         };
 
-        // Left Panel: New Chat + History + Quick Prompts
-        var leftPanel = new PanelControl { Dock = DockStyle.Fill, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(10) };
-        var btnNew = GridStyleHelper.CreateToolbarButton("+ Yeni Sohbet", (_, _) => StartNewConversation(), primary: true, width: 220);
+        // ── Left Sidebar: New Chat + History + Clean Wrapping Quick Questions ──
+        var leftPanel = new PanelControl { Dock = DockStyle.Fill, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(12) };
+        var btnNew = GridStyleHelper.CreateToolbarButton("+ Yeni Sohbet Başlat", (_, _) => StartNewConversation(), primary: true, width: 230);
         btnNew.Dock = DockStyle.Top;
+        btnNew.Height = 34;
 
-        var lblHist = new LabelControl { Text = "SOHBET GEÇMİŞİ", Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Dock = DockStyle.Top, Padding = new Padding(0, 10, 0, 4) };
+        var lblHist = new LabelControl
+        {
+            Text = "SOHBET GEÇMİŞİ",
+            Font = new Font("Segoe UI", 8.2f, FontStyle.Bold),
+            Dock = DockStyle.Top,
+            Padding = new Padding(0, 12, 0, 6)
+        };
         _lstHistory.Dock = DockStyle.Fill;
         _lstHistory.DisplayMember = "Title";
+        _lstHistory.ItemHeight = 28;
         _lstHistory.SelectedIndexChanged += (_, _) =>
         {
             if (_lstHistory.SelectedItem is ChatConversation selected && selected.Id != _activeConversation.Id)
             {
                 _activeConversation = selected;
-                RenderConversation();
+                RenderAllMessages();
             }
         };
 
-        var quickBox = new GroupControl { Text = "Hızlı Örnek Sorular", Dock = DockStyle.Bottom, Height = 190, Padding = new Padding(6) };
-        var quickFlow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Color.Transparent };
+        var quickBox = new GroupControl { Text = "Hızlı Sorular", Dock = DockStyle.Bottom, Height = 236, Padding = new Padding(8, 6, 8, 6) };
+        var quickStack = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 6,
+            BackColor = Color.Transparent
+        };
         string[] quickQuestions =
         [
             "Kritik stok seviyesindeki ürünler hangileri?",
-            "Bugünkü satış toplamı ve bu ayki kâr ne kadar?",
+            "Bugünkü satış ve bu ayki kâr ne kadar?",
             "Hangi müşterilerin borcu var?",
             "205/55R16 ebadı stokta bulunuyor mu?",
             "Depoların stok durumları nasıl?",
             "Treadix'te satış işlemi nasıl yapılır?"
         ];
-        foreach (var q in quickQuestions)
+        for (var i = 0; i < quickQuestions.Length; i++)
         {
-            var b = new SimpleButton { Text = q, Width = 205, Height = 26, Margin = new Padding(0, 0, 0, 4) };
-            b.Appearance.TextOptions.HAlignment = global::DevExpress.Utils.HorzAlignment.Near;
-            b.Click += async (_, _) => { _txtInput.Text = q; await SendCurrentPromptAsync(); };
-            quickFlow.Controls.Add(b);
+            quickStack.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / quickQuestions.Length));
+            var qText = quickQuestions[i];
+            var btn = new SimpleButton
+            {
+                Text = qText,
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 0, 0, 4)
+            };
+            btn.Appearance.Font = new Font("Segoe UI", 8.5f);
+            btn.Appearance.TextOptions.HAlignment = global::DevExpress.Utils.HorzAlignment.Near;
+            btn.Appearance.TextOptions.Trimming = global::DevExpress.Utils.Trimming.EllipsisCharacter;
+            btn.ToolTip = qText;
+            btn.Click += async (_, _) => { _txtInput.Text = qText; await SendCurrentPromptAsync(); };
+            quickStack.Controls.Add(btn, 0, i);
         }
-        quickBox.Controls.Add(quickFlow);
+        quickBox.Controls.Add(quickStack);
 
         leftPanel.Controls.Add(_lstHistory);
         leftPanel.Controls.Add(lblHist);
@@ -94,8 +126,8 @@ public sealed class AiAssistantView : BaseModuleControl
         leftPanel.Controls.Add(quickBox);
         split.Panel1.Controls.Add(leftPanel);
 
-        // Right Panel: Header + Chat Transcript + Input
-        var rightHeader = GridStyleHelper.CreateToolbarPanel(48);
+        // ── Right Panel: Header + Scrollable Card Feed + Multi-line Input ──
+        var rightHeader = GridStyleHelper.CreateToolbarPanel(50);
         var hdrFlow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
 
         _lblHealth.AutoSizeMode = LabelAutoSizeMode.Default;
@@ -118,28 +150,34 @@ public sealed class AiAssistantView : BaseModuleControl
         hdrFlow.Controls.Add(_lblHealth);
         hdrFlow.Controls.Add(new LabelControl { Text = "Model:", Margin = new Padding(4, 6, 4, 0) });
         hdrFlow.Controls.Add(_cmbModels);
-        hdrFlow.Controls.Add(GridStyleHelper.CreateToolbarButton("Bağlantıyı Test Et", async (_, _) => await CheckOllamaHealthAsync(), width: 124));
-        _btnCopyLast = GridStyleHelper.CreateToolbarButton("Son Yanıtı Kopyala", (_, _) => CopyLastReply(), width: 132);
-        hdrFlow.Controls.Add(_btnCopyLast);
+        hdrFlow.Controls.Add(GridStyleHelper.CreateToolbarButton("Bağlantıyı Test Et", async (_, _) => await CheckOllamaHealthAsync(), width: 126));
         rightHeader.Controls.Add(hdrFlow);
 
-        _rtbChat.Dock = DockStyle.Fill;
-        _rtbChat.ReadOnly = true;
-        _rtbChat.BorderStyle = BorderStyle.None;
-        _rtbChat.Font = new Font("Segoe UI", 10f);
-        _rtbChat.Padding = new Padding(12);
+        _messagesScrollHost.Dock = DockStyle.Fill;
+        _messagesScrollHost.AutoScroll = true;
+        _messagesScrollHost.HorizontalScroll.Enabled = false;
+        _messagesScrollHost.HorizontalScroll.Visible = false;
+        _messagesScrollHost.Padding = new Padding(14, 10, 14, 10);
 
-        var chatHost = new PanelControl { Dock = DockStyle.Fill, BorderStyle = BorderStyles.Simple, Padding = new Padding(10) };
-        chatHost.Controls.Add(_rtbChat);
+        _messagesFlow.Dock = DockStyle.Top;
+        _messagesFlow.AutoSize = true;
+        _messagesFlow.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        _messagesFlow.FlowDirection = FlowDirection.TopDown;
+        _messagesFlow.WrapContents = false;
+        _messagesFlow.BackColor = Color.Transparent;
 
-        var inputPanel = new PanelControl { Dock = DockStyle.Bottom, Height = 104, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(10, 6, 10, 10) };
+        _messagesScrollHost.Controls.Add(_messagesFlow);
+        _messagesScrollHost.SizeChanged += (_, _) => ResizeMessageCards();
+
+        var inputPanel = new PanelControl { Dock = DockStyle.Bottom, Height = 108, BorderStyle = BorderStyles.Simple, Padding = new Padding(12, 6, 12, 10) };
         _lblTyping.Dock = DockStyle.Top;
-        _lblTyping.Height = 18;
-        _lblTyping.Font = new Font("Segoe UI", 8.5f, FontStyle.Italic);
-        _lblTyping.Text = "Enter: Gönder  |  Shift+Enter: Yeni satır  |  Salt okunur veri erişimi aktiftir.";
+        _lblTyping.Height = 20;
+        _lblTyping.Font = new Font("Segoe UI", 8.4f, FontStyle.Italic);
+        _lblTyping.Text = "Enter: Gönder  •  Shift+Enter: Yeni satır  •  Salt okunur, yetki kontrollü yerel veri erişimi";
 
         _txtInput.Dock = DockStyle.Fill;
-        _txtInput.Properties.NullValuePrompt = "Treadix verileri hakkında bir soru sorun (örn: Kritik stoktaki ürünler hangileri?)...";
+        _txtInput.Properties.Appearance.Font = new Font("Segoe UI", 9.8f);
+        _txtInput.Properties.NullValuePrompt = "Treadix verileri hakkında sorunuzu yazın (örn: Bu ayki brüt kâr ne kadar?)...";
         _txtInput.Properties.NullValuePromptShowForEmptyValue = true;
         _txtInput.KeyDown += async (_, e) =>
         {
@@ -150,9 +188,11 @@ public sealed class AiAssistantView : BaseModuleControl
             }
         };
 
-        var btnCol = new FlowLayoutPanel { Dock = DockStyle.Right, Width = 106, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(8, 0, 0, 0), BackColor = Color.Transparent };
-        _btnSend = GridStyleHelper.CreateToolbarButton("Gönder", async (_, _) => await SendCurrentPromptAsync(), primary: true, width: 96);
-        _btnStop = GridStyleHelper.CreateToolbarButton("Durdur", (_, _) => _streamCts?.Cancel(), width: 96);
+        var btnCol = new FlowLayoutPanel { Dock = DockStyle.Right, Width = 112, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(8, 0, 0, 0), BackColor = Color.Transparent };
+        _btnSend = GridStyleHelper.CreateToolbarButton("Gönder", async (_, _) => await SendCurrentPromptAsync(), primary: true, width: 100);
+        _btnSend.Height = 34;
+        _btnStop = GridStyleHelper.CreateToolbarButton("Durdur", (_, _) => _streamCts?.Cancel(), width: 100);
+        _btnStop.Height = 30;
         _btnStop.Enabled = false;
         btnCol.Controls.Add(_btnSend);
         btnCol.Controls.Add(_btnStop);
@@ -161,21 +201,24 @@ public sealed class AiAssistantView : BaseModuleControl
         inputPanel.Controls.Add(btnCol);
         inputPanel.Controls.Add(_lblTyping);
 
-        split.Panel2.Controls.Add(chatHost);
+        split.Panel2.Controls.Add(_messagesScrollHost);
         split.Panel2.Controls.Add(rightHeader);
         split.Panel2.Controls.Add(inputPanel);
 
         Controls.Add(split);
-        ApplyChatTheme(ThemeManager.IsDark);
+        ApplyChatTheme();
     }
 
-    protected override void OnThemeChanged(bool isDark) => ApplyChatTheme(isDark);
-
-    private void ApplyChatTheme(bool isDark)
+    protected override void OnThemeChanged(bool isDark)
     {
-        _rtbChat.BackColor = ThemeManager.SurfacePanel;
-        _rtbChat.ForeColor = ThemeManager.TextPrimary;
-        RenderConversation();
+        ApplyChatTheme();
+        RenderAllMessages();
+    }
+
+    private void ApplyChatTheme()
+    {
+        _messagesScrollHost.BackColor = ThemeManager.SurfaceCanvas;
+        _lblTyping.Appearance.ForeColor = ThemeManager.TextMuted;
     }
 
     public override async Task RefreshDataAsync(CancellationToken ct = default)
@@ -189,7 +232,7 @@ public sealed class AiAssistantView : BaseModuleControl
         {
             _activeConversation = _conversations[0];
             BindHistoryList();
-            RenderConversation();
+            RenderAllMessages();
         }
 
         await CheckOllamaHealthAsync();
@@ -217,10 +260,10 @@ public sealed class AiAssistantView : BaseModuleControl
 
     private void StartNewConversation()
     {
-        _activeConversation = new ChatConversation { Title = $"Sohbet {DateTime.Now:dd.MM HH:mm}" };
+        _activeConversation = new ChatConversation { Title = $"Yeni Sohbet ({DateTime.Now:HH:mm})" };
         _conversations.Insert(0, _activeConversation);
         BindHistoryList();
-        RenderConversation();
+        RenderAllMessages();
     }
 
     private void BindHistoryList()
@@ -238,14 +281,15 @@ public sealed class AiAssistantView : BaseModuleControl
         _txtInput.Text = string.Empty;
         if (_activeConversation.Messages.Count == 0)
         {
-            _activeConversation.Title = prompt.Length > 32 ? prompt[..32] + "..." : prompt;
+            _activeConversation.Title = prompt.Length > 34 ? prompt[..34] + "..." : prompt;
             BindHistoryList();
         }
 
-        _activeConversation.Messages.Add(new ChatMessage { Role = "user", Content = prompt });
-        var assistantMsg = new ChatMessage { Role = "assistant", Content = string.Empty };
+        var userMsg = new ChatMessage { Role = "user", Content = prompt };
+        var assistantMsg = new ChatMessage { Role = "assistant", Content = "Yanıt hazırlanıyor..." };
+        _activeConversation.Messages.Add(userMsg);
         _activeConversation.Messages.Add(assistantMsg);
-        RenderConversation();
+        RenderAllMessages();
 
         _streamCts?.Cancel();
         _streamCts = new CancellationTokenSource();
@@ -265,75 +309,243 @@ public sealed class AiAssistantView : BaseModuleControl
             {
                 sb.Append(chunk);
                 assistantMsg.Content = sb.ToString();
-                AppendStreamChunk(chunk);
+                if (_activeStreamBox is not null && _activeStreamCard is not null)
+                {
+                    RenderFormattedMarkdown(_activeStreamBox, assistantMsg.Content);
+                    AdjustCardHeight(_activeStreamCard, _activeStreamBox);
+                    ScrollToBottom();
+                }
             }
         }
         catch (OperationCanceledException)
         {
             assistantMsg.Content = sb.Length > 0 ? sb + "\n[Yanıt kullanıcı tarafından durduruldu.]" : "[Yanıt durduruldu.]";
-            RenderConversation();
+            RenderAllMessages();
         }
         catch (Exception ex)
         {
             assistantMsg.Content = $"Hata: {ex.Message}";
-            RenderConversation();
+            RenderAllMessages();
         }
         finally
         {
-            _lastAssistantReply = assistantMsg.Content;
             await _historyRepo.SaveConversationAsync(_activeConversation);
             if (!IsDisposed)
             {
                 _btnSend.Enabled = true;
                 _btnStop.Enabled = false;
-                _lblTyping.Text = "Enter: Gönder  |  Shift+Enter: Yeni satır  |  Salt okunur veri erişimi aktiftir.";
+                _lblTyping.Text = "Enter: Gönder  •  Shift+Enter: Yeni satır  •  Salt okunur, yetki kontrollü yerel veri erişimi";
             }
         }
     }
 
-    private void RenderConversation()
+    private void RenderAllMessages()
     {
-        _rtbChat.Clear();
+        _messagesFlow.SuspendLayout();
+        _messagesFlow.Controls.Clear();
+        _activeStreamBox = null;
+        _activeStreamCard = null;
+
+        var cardWidth = Math.Max(420, _messagesScrollHost.ClientSize.Width - 46);
+
         if (_activeConversation.Messages.Count == 0)
         {
-            AppendColored("Treadix AI Asistan\n", ThemeManager.AccentPrimary, bold: true);
-            AppendColored("Merhaba! Kritik stoklar, günlük/aylık satışlar, müşteri borçları, lastik ebat sorguları veya Treadix kullanımı hakkında soru sorabilirsiniz.\n", ThemeManager.TextSecondary, bold: false);
-            return;
+            var welcome = BuildMessageCard(new ChatMessage
+            {
+                Role = "assistant",
+                Content = "### Treadix AI Asistan'a Hoş Geldiniz\n" +
+                          "Yerel **qwen3.5:4b** modeli ile internet bağlantısı olmadan çalışıyorum.\n\n" +
+                          "**Gerçek Verilerle Sorabilecekleriniz:**\n" +
+                          "* Kritik stok seviyesindeki ürünler ve depo dağılımları\n" +
+                          "* Bugünkü satış, bu takvim ayı satış/kâr ve son 30 günlük özetler\n" +
+                          "* Müşteri cari bakiyeleri ve lastik ebat (`205/55R16`) stok sorguları\n" +
+                          "* Treadix kullanım kılavuzu (satış, transfer, şifreli yedekleme)"
+            }, cardWidth);
+            _messagesFlow.Controls.Add(welcome.Card);
         }
-
-        foreach (var msg in _activeConversation.Messages)
+        else
         {
-            var isUser = msg.Role == "user";
-            AppendColored(isUser ? $"Siz ({msg.TimestampUtc.ToLocalTime():HH:mm}):\n" : $"Treadix AI Asistan ({msg.TimestampUtc.ToLocalTime():HH:mm}):\n",
-                isUser ? ThemeManager.StatusInfo : ThemeManager.AccentPrimary, bold: true);
-            AppendColored(msg.Content + "\n\n", ThemeManager.TextPrimary, bold: false);
+            foreach (var msg in _activeConversation.Messages)
+            {
+                var built = BuildMessageCard(msg, cardWidth);
+                _messagesFlow.Controls.Add(built.Card);
+                if (msg.Role == "assistant")
+                {
+                    _activeStreamCard = built.Card;
+                    _activeStreamBox = built.BodyBox;
+                }
+            }
         }
-        _rtbChat.SelectionStart = _rtbChat.TextLength;
-        _rtbChat.ScrollToCaret();
+
+        _messagesFlow.ResumeLayout(true);
+        ScrollToBottom();
     }
 
-    private void AppendStreamChunk(string chunk)
+    private (PanelControl Card, RichTextBox BodyBox) BuildMessageCard(ChatMessage msg, int availableWidth)
     {
-        _rtbChat.SelectionStart = _rtbChat.TextLength;
-        _rtbChat.SelectionColor = ThemeManager.TextPrimary;
-        _rtbChat.SelectionFont = new Font("Segoe UI", 10f, FontStyle.Regular);
-        _rtbChat.AppendText(chunk);
-        _rtbChat.ScrollToCaret();
+        var isUser = msg.Role == "user";
+        var cardBg = isUser ? ThemeManager.AccentSoftBg : ThemeManager.SurfacePanel;
+        var stripeColor = isUser ? ThemeManager.StatusInfo : ThemeManager.AccentPrimary;
+
+        var card = new PanelControl
+        {
+            Width = availableWidth,
+            Margin = new Padding(isUser ? 48 : 0, 0, isUser ? 0 : 24, 10),
+            BorderStyle = BorderStyles.Simple,
+            Padding = new Padding(0),
+            Appearance = { BackColor = cardBg, Options = { UseBackColor = true } }
+        };
+
+        var stripe = new Panel { Dock = DockStyle.Left, Width = 4, BackColor = stripeColor };
+
+        var header = new Panel { Dock = DockStyle.Top, Height = 28, Padding = new Padding(12, 4, 8, 2), BackColor = cardBg };
+        var lblWho = new LabelControl
+        {
+            Text = isUser
+                ? $"Siz  •  {msg.TimestampUtc.ToLocalTime():HH:mm}"
+                : $"Treadix AI Asistan  •  {msg.TimestampUtc.ToLocalTime():HH:mm}  •  Salt Okunur Doğrulanmış Veri",
+            Dock = DockStyle.Left,
+            AutoSizeMode = LabelAutoSizeMode.Default,
+            Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
+            Appearance = { ForeColor = isUser ? ThemeManager.StatusInfo : ThemeManager.AccentPrimary }
+        };
+        header.Controls.Add(lblWho);
+
+        if (!isUser)
+        {
+            var btnCopy = new SimpleButton { Text = "Kopyala", Width = 68, Height = 22, Dock = DockStyle.Right };
+            btnCopy.Appearance.Font = new Font("Segoe UI", 8f);
+            btnCopy.Click += (_, _) =>
+            {
+                if (!string.IsNullOrWhiteSpace(msg.Content))
+                {
+                    Clipboard.SetText(msg.Content);
+                    Notifications.Info("Kopyalandı", "Asistan yanıtı panoya kopyalandı.");
+                }
+            };
+            header.Controls.Add(btnCopy);
+        }
+
+        var bodyBox = new RichTextBox
+        {
+            Dock = DockStyle.Fill,
+            ReadOnly = true,
+            BorderStyle = BorderStyle.None,
+            ScrollBars = RichTextBoxScrollBars.None,
+            BackColor = cardBg,
+            ForeColor = ThemeManager.TextPrimary,
+            Font = new Font("Segoe UI", 9.6f),
+            WordWrap = true,
+            DetectUrls = false
+        };
+
+        var bodyPad = new Panel { Dock = DockStyle.Fill, Padding = new Padding(12, 2, 12, 10), BackColor = cardBg };
+        bodyPad.Controls.Add(bodyBox);
+
+        card.Controls.Add(bodyPad);
+        card.Controls.Add(header);
+        card.Controls.Add(stripe);
+
+        RenderFormattedMarkdown(bodyBox, msg.Content);
+        AdjustCardHeight(card, bodyBox);
+        return (card, bodyBox);
     }
 
-    private void AppendColored(string text, Color color, bool bold)
+    private void RenderFormattedMarkdown(RichTextBox rtb, string markdown)
     {
-        _rtbChat.SelectionStart = _rtbChat.TextLength;
-        _rtbChat.SelectionColor = color;
-        _rtbChat.SelectionFont = new Font("Segoe UI", 10f, bold ? FontStyle.Bold : FontStyle.Regular);
-        _rtbChat.AppendText(text);
+        rtb.Clear();
+        var lines = (markdown ?? string.Empty).Replace("\r\n", "\n").Split('\n');
+
+        foreach (var rawLine in lines)
+        {
+            var line = rawLine.TrimEnd();
+            if (line.StartsWith("### ") || line.StartsWith("## ") || line.StartsWith("# "))
+            {
+                var heading = line.TrimStart('#', ' ');
+                AppendStyled(rtb, heading + "\n", ThemeManager.AccentPrimary, 10.5f, FontStyle.Bold);
+                continue;
+            }
+
+            // Gerçek Veriler / Yorum ayrım başlıkları
+            var cleanCheck = line.Replace("**", "").Trim();
+            if (cleanCheck.StartsWith("Gerçek Veriler", StringComparison.OrdinalIgnoreCase))
+            {
+                AppendStyled(rtb, "● " + cleanCheck + "\n", ThemeManager.StatusSuccess, 9.6f, FontStyle.Bold);
+                continue;
+            }
+            if (cleanCheck.StartsWith("Yorum", StringComparison.OrdinalIgnoreCase) || cleanCheck.StartsWith("Öneri", StringComparison.OrdinalIgnoreCase))
+            {
+                AppendStyled(rtb, "▸ " + cleanCheck + "\n", ThemeManager.StatusInfo, 9.6f, FontStyle.Bold);
+                continue;
+            }
+
+            if (line.TrimStart().StartsWith("* ") || line.TrimStart().StartsWith("- "))
+            {
+                var bulletContent = line.TrimStart()[2..].TrimStart();
+                AppendStyled(rtb, "  • ", ThemeManager.AccentPrimary, 9.6f, FontStyle.Bold);
+                AppendInlineBold(rtb, bulletContent);
+                AppendStyled(rtb, "\n", ThemeManager.TextPrimary, 9.6f, FontStyle.Regular);
+            }
+            else
+            {
+                AppendInlineBold(rtb, line);
+                AppendStyled(rtb, "\n", ThemeManager.TextPrimary, 9.6f, FontStyle.Regular);
+            }
+        }
     }
 
-    private void CopyLastReply()
+    private void AppendInlineBold(RichTextBox rtb, string text)
     {
-        if (string.IsNullOrWhiteSpace(_lastAssistantReply)) return;
-        Clipboard.SetText(_lastAssistantReply);
-        Notifications.Info("Kopyalandı", "Son asistan yanıtı panoya kopyalandı.");
+        var lastIdx = 0;
+        foreach (Match m in BoldRegex().Matches(text))
+        {
+            if (m.Index > lastIdx)
+                AppendStyled(rtb, text[lastIdx..m.Index], ThemeManager.TextPrimary, 9.6f, FontStyle.Regular);
+            AppendStyled(rtb, m.Groups[1].Value, ThemeManager.TextPrimary, 9.6f, FontStyle.Bold);
+            lastIdx = m.Index + m.Length;
+        }
+        if (lastIdx < text.Length)
+            AppendStyled(rtb, text[lastIdx..].Replace("`", ""), ThemeManager.TextPrimary, 9.6f, FontStyle.Regular);
+    }
+
+    private static void AppendStyled(RichTextBox rtb, string text, Color color, float size, FontStyle style)
+    {
+        rtb.SelectionStart = rtb.TextLength;
+        rtb.SelectionLength = 0;
+        rtb.SelectionColor = color;
+        rtb.SelectionFont = new Font("Segoe UI", size, style);
+        rtb.AppendText(text);
+    }
+
+    private static void AdjustCardHeight(PanelControl card, RichTextBox bodyBox)
+    {
+        var textWidth = Math.Max(260, card.Width - 36);
+        var measured = TextRenderer.MeasureText(
+            bodyBox.Text + "\n",
+            new Font("Segoe UI", 9.8f),
+            new Size(textWidth, int.MaxValue),
+            TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl);
+        card.Height = Math.Clamp(measured.Height + 48, 76, 900);
+    }
+
+    private void ResizeMessageCards()
+    {
+        var cardWidth = Math.Max(420, _messagesScrollHost.ClientSize.Width - 46);
+        foreach (Control ctrl in _messagesFlow.Controls)
+        {
+            if (ctrl is PanelControl card)
+            {
+                card.Width = cardWidth;
+                var rtb = card.Controls.OfType<Panel>().SelectMany(p => p.Controls.OfType<RichTextBox>()).FirstOrDefault();
+                if (rtb is not null) AdjustCardHeight(card, rtb);
+            }
+        }
+    }
+
+    private void ScrollToBottom()
+    {
+        _messagesScrollHost.VerticalScroll.Value = _messagesScrollHost.VerticalScroll.Maximum;
+        _messagesScrollHost.PerformLayout();
     }
 
     private AiAssistantSettings GetCurrentSettings() => new(

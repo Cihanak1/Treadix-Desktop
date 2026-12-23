@@ -21,6 +21,7 @@ public sealed class ProductCatalogView : BaseModuleControl
     private readonly LookUpEdit _cmbSeason = new();
     private readonly CheckEdit _chkCriticalOnly = new() { Text = "Sadece Kritik Stok" };
     private readonly LabelControl _lblPageInfo = new();
+    private readonly LabelControl _lblDetailSummary = new();
     private readonly SimpleButton _btnPrev;
     private readonly SimpleButton _btnNext;
 
@@ -39,20 +40,21 @@ public sealed class ProductCatalogView : BaseModuleControl
         DevExpressThemeManager themeManager)
         : base(scopeFactory, session, notifications, themeManager)
     {
-        var toolbar = GridStyleHelper.CreateToolbarPanel(48);
-        var leftBar = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
-        var rightBar = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
+        // 2-row clean command + filter header (never clips at 1366x768)
+        var headerHost = new PanelControl { Dock = DockStyle.Top, Height = 88, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(12, 6, 12, 4) };
+        var cmdRow = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 38, WrapContents = false, BackColor = Color.Transparent };
+        var filterRow = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 38, WrapContents = false, BackColor = Color.Transparent };
 
-        leftBar.Controls.Add(GridStyleHelper.CreateToolbarButton("Yeni Ürün", (_, _) => OnNewRequested(), primary: true, width: 102));
-        leftBar.Controls.Add(GridStyleHelper.CreateToolbarButton("Düzenle", (_, _) => OnEditRequested(), width: 88));
-        leftBar.Controls.Add(GridStyleHelper.CreateToolbarButton("Sil / Pasifleştir", (_, _) => OnDeleteRequested(), width: 118));
-        leftBar.Controls.Add(GridStyleHelper.CreateToolbarButton("Analitik", async (_, _) => await ShowSelectedAnalyticsAsync(), width: 86));
-        leftBar.Controls.Add(GridStyleHelper.CreateToolbarButton("Excel İçe Aktar", async (_, _) => await ImportExcelAsync(), width: 118));
-        leftBar.Controls.Add(GridStyleHelper.CreateToolbarButton("Excel Dışa Aktar", async (_, _) => await ExportExcelAsync(), width: 122));
+        cmdRow.Controls.Add(GridStyleHelper.CreateToolbarButton("Yeni Ürün", (_, _) => OnNewRequested(), primary: true, width: 108));
+        cmdRow.Controls.Add(GridStyleHelper.CreateToolbarButton("Düzenle", (_, _) => OnEditRequested(), width: 92));
+        cmdRow.Controls.Add(GridStyleHelper.CreateToolbarButton("Sil / Pasifleştir", (_, _) => OnDeleteRequested(), width: 122));
+        cmdRow.Controls.Add(GridStyleHelper.CreateToolbarButton("Stok Analitiği", async (_, _) => await ShowSelectedAnalyticsAsync(), width: 112));
+        cmdRow.Controls.Add(GridStyleHelper.CreateToolbarButton("Excel İçe Aktar", async (_, _) => await ImportExcelAsync(), width: 124));
+        cmdRow.Controls.Add(GridStyleHelper.CreateToolbarButton("Excel Dışa Aktar", async (_, _) => await ExportExcelAsync(), width: 126));
 
-        _txtSearch.Width = 210;
+        _txtSearch.Width = 240;
         _txtSearch.Height = 30;
-        _txtSearch.Properties.NullValuePrompt = "SKU, ebat (205/55R16), barkod...";
+        _txtSearch.Properties.NullValuePrompt = "SKU, ebat (205/55R16), barkod ara...";
         _txtSearch.Properties.NullValuePromptShowForEmptyValue = true;
         _txtSearch.KeyDown += async (_, e) =>
         {
@@ -64,34 +66,42 @@ public sealed class ProductCatalogView : BaseModuleControl
             }
         };
 
-        _cmbBrand.Width = 125;
+        _cmbBrand.Width = 148;
         _cmbBrand.Properties.NullText = "Tüm Markalar";
         _cmbBrand.Properties.DisplayMember = "Name";
         _cmbBrand.Properties.ValueMember = "Id";
         _cmbBrand.EditValueChanged += async (_, _) => { _currentPage = 1; await RefreshDataAsync(); };
 
-        _cmbSeason.Width = 115;
+        _cmbSeason.Width = 136;
         _cmbSeason.Properties.NullText = "Tüm Mevsimler";
         _cmbSeason.Properties.DisplayMember = "Name";
         _cmbSeason.Properties.ValueMember = "Id";
         _cmbSeason.EditValueChanged += async (_, _) => { _currentPage = 1; await RefreshDataAsync(); };
 
         _chkCriticalOnly.AutoSize = true;
-        _chkCriticalOnly.Margin = new Padding(6, 6, 6, 0);
+        _chkCriticalOnly.Margin = new Padding(8, 6, 8, 0);
         _chkCriticalOnly.CheckedChanged += async (_, _) => { _currentPage = 1; await RefreshDataAsync(); };
 
-        rightBar.Controls.Add(_txtSearch);
-        rightBar.Controls.Add(_cmbBrand);
-        rightBar.Controls.Add(_cmbSeason);
-        rightBar.Controls.Add(_chkCriticalOnly);
-        rightBar.Controls.Add(GridStyleHelper.CreateToolbarButton("Filtrele", async (_, _) => { _currentPage = 1; await RefreshDataAsync(); }, width: 76));
+        filterRow.Controls.Add(_txtSearch);
+        filterRow.Controls.Add(_cmbBrand);
+        filterRow.Controls.Add(_cmbSeason);
+        filterRow.Controls.Add(_chkCriticalOnly);
+        filterRow.Controls.Add(GridStyleHelper.CreateToolbarButton("Filtrele", async (_, _) => { _currentPage = 1; await RefreshDataAsync(); }, width: 84));
 
-        toolbar.Controls.Add(rightBar);
-        toolbar.Controls.Add(leftBar);
+        headerHost.Controls.Add(filterRow);
+        headerHost.Controls.Add(cmdRow);
 
         GridStyleHelper.ConfigureEnterpriseGrid(_grid, _view);
         _view.DoubleClick += (_, _) => OnEditRequested();
         _view.RowCellStyle += OnRowCellStyle;
+        _view.FocusedRowChanged += async (_, _) => await LoadSelectedProductDetailBarAsync();
+
+        var detailPanel = new PanelControl { Dock = DockStyle.Bottom, Height = 44, BorderStyle = BorderStyles.Simple, Padding = new Padding(12, 8, 12, 8) };
+        _lblDetailSummary.Dock = DockStyle.Fill;
+        _lblDetailSummary.AutoSizeMode = LabelAutoSizeMode.None;
+        _lblDetailSummary.Font = new Font("Segoe UI", 9f, FontStyle.Regular);
+        _lblDetailSummary.Text = "Seçili ürün depo stok dağılımı ve maliyet özeti burada görüntülenir.";
+        detailPanel.Controls.Add(_lblDetailSummary);
 
         var pager = new PanelControl { Dock = DockStyle.Bottom, Height = 38, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(12, 4, 12, 4) };
         _lblPageInfo.Dock = DockStyle.Left;
@@ -118,7 +128,8 @@ public sealed class ProductCatalogView : BaseModuleControl
         gridHost.Controls.Add(_grid);
 
         Controls.Add(gridHost);
-        Controls.Add(toolbar);
+        Controls.Add(headerHost);
+        Controls.Add(detailPanel);
         Controls.Add(pager);
     }
 
@@ -288,6 +299,28 @@ public sealed class ProductCatalogView : BaseModuleControl
         if (handle < 0) return null;
         return _view.GetRowCellValue(handle, "Id") is long id ? id : null;
     }
+
+    private async Task LoadSelectedProductDetailBarAsync()
+    {
+        var id = GetSelectedProductId();
+        if (!id.HasValue) return;
+        try
+        {
+            using var scope = ScopeFactory.CreateScope();
+            var catalog = scope.ServiceProvider.GetRequiredService<ProductCatalogService>();
+            var a = await catalog.GetAnalyticsAsync(id.Value);
+            var whs = a.WarehouseBreakdown.Count > 0
+                ? string.Join("  |  ", a.WarehouseBreakdown.Select(w => $"{w.WarehouseName}: {w.Quantity} ad."))
+                : "Depo stoğu yok";
+            _lblDetailSummary.Text = $"Seçili Ürün Özeti — Toplam Stok: {a.TotalStock} ad.  •  Maliyet Değeri: {a.TotalStockValue:N2} ₺  •  Toplam Satılan: {a.TotalSoldQuantity} ad.  •  Depolar: {whs}";
+        }
+        catch
+        {
+            // Sessizce geçilir
+        }
+    }
+
+    protected override void OnThemeChanged(bool isDark) => _view.RefreshData();
 
     private async Task ShowSelectedAnalyticsAsync()
     {
