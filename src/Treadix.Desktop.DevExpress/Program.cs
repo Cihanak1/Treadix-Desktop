@@ -68,6 +68,13 @@ internal static class Program
                 bootstrapper.InitializeAsync(seedDemoData: preferences.Current.DemoMode).GetAwaiter().GetResult();
             }
 
+            var qaIdx = Array.FindIndex(args, a => a.Equals("--qa-capture", StringComparison.OrdinalIgnoreCase));
+            if (qaIdx >= 0 && qaIdx + 1 < args.Length)
+            {
+                RunVisualQaCapture(provider, args[qaIdx + 1]);
+                return;
+            }
+
             var autoLogin = args.Any(a => a.Equals("--autologin", StringComparison.OrdinalIgnoreCase));
 
             while (true)
@@ -181,5 +188,82 @@ internal static class Program
         services.AddTransient<Views.Hardware.HardwareAndLabelView>();
         services.AddTransient<Views.Settings.SettingsView>();
         services.AddTransient<Views.Ai.AiAssistantView>();
+    }
+
+    private static void RunVisualQaCapture(ServiceProvider provider, string outputDir)
+    {
+        Directory.CreateDirectory(outputDir);
+        var themeManager = provider.GetRequiredService<DevExpressThemeManager>();
+
+        using (var scope = provider.CreateScope())
+        {
+            var auth = scope.ServiceProvider.GetRequiredService<AuthAndRbacService>();
+            var login = auth.LoginAsync("admin", "admin").GetAwaiter().GetResult();
+            if (login.Success && login.Session is not null)
+                provider.GetRequiredService<AppSessionContext>().SetSession(login.Session);
+        }
+
+        // Capture LoginForm Light & Dark
+        foreach (var (dark, suffix) in new[] { (false, "light"), (true, "dark") })
+        {
+            themeManager.ApplyTheme(dark, persist: false);
+            using var lf = provider.GetRequiredService<Views.Auth.LoginForm>();
+            lf.Show();
+            WinFormsApp.DoEvents();
+            CaptureControlToPng(lf, Path.Combine(outputDir, $"01_login_{suffix}.png"));
+            lf.Close();
+        }
+
+        using var mainForm = provider.GetRequiredService<MainShellForm>();
+        mainForm.Size = new System.Drawing.Size(1366, 768);
+        mainForm.StartPosition = FormStartPosition.Manual;
+        mainForm.Location = new System.Drawing.Point(20, 20);
+        mainForm.Show();
+
+        string[] modules =
+        [
+            "dashboard", "products", "stock", "warehouses", "inventory",
+            "sales", "purchases", "finance", "masterdata", "ai",
+            "hardware", "admin", "settings"
+        ];
+
+        async Task RunSequenceAsync()
+        {
+            var idx = 2;
+            foreach (var mod in modules)
+            {
+                themeManager.ApplyTheme(false, persist: false);
+                await mainForm.NavigateToModuleAsync(mod);
+                await Task.Delay(350);
+                WinFormsApp.DoEvents();
+                CaptureControlToPng(mainForm, Path.Combine(outputDir, $"{idx:00}_{mod}_light.png"));
+
+                themeManager.ApplyTheme(true, persist: false);
+                await Task.Delay(250);
+                WinFormsApp.DoEvents();
+                CaptureControlToPng(mainForm, Path.Combine(outputDir, $"{idx:00}_{mod}_dark.png"));
+                idx++;
+            }
+
+            // 1920x1080 resize verification on Dashboard Light
+            themeManager.ApplyTheme(false, persist: false);
+            mainForm.Size = new System.Drawing.Size(1920, 1080);
+            await mainForm.NavigateToModuleAsync("dashboard");
+            await Task.Delay(350);
+            WinFormsApp.DoEvents();
+            CaptureControlToPng(mainForm, Path.Combine(outputDir, "15_dashboard_1920x1080_light.png"));
+
+            mainForm.Close();
+        }
+
+        mainForm.Shown += async (_, _) => await RunSequenceAsync();
+        WinFormsApp.Run(mainForm);
+    }
+
+    private static void CaptureControlToPng(Control control, string filePath)
+    {
+        using var bmp = new System.Drawing.Bitmap(control.Width, control.Height);
+        control.DrawToBitmap(bmp, new System.Drawing.Rectangle(0, 0, control.Width, control.Height));
+        bmp.Save(filePath, System.Drawing.Imaging.ImageFormat.Png);
     }
 }

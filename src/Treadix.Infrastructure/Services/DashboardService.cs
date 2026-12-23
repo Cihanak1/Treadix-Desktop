@@ -188,12 +188,15 @@ public sealed class DashboardService
             .Take(8)
             .ToList();
 
-        var warehouseStocks = await _db.Stocks.AsNoTracking()
+        var stockRows = await _db.Stocks.AsNoTracking()
             .Include(s => s.Warehouse)
-            .GroupBy(s => s.Warehouse != null ? s.Warehouse.Name : "Bilinmeyen")
+            .ToListAsync(ct);
+
+        var warehouseStocks = stockRows
+            .GroupBy(s => s.Warehouse?.Name ?? "Bilinmeyen")
             .Select(g => new WarehouseStockMetric(g.Key, g.Sum(x => x.Quantity)))
             .OrderByDescending(w => w.TotalUnits)
-            .ToListAsync(ct);
+            .ToList();
 
         return new ExtendedDashboardAnalytics(
             FinancialCalculator.RoundCurrency(monthlySalesTotal),

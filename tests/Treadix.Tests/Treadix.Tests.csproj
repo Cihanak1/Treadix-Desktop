@@ -6,6 +6,7 @@
     <RootNamespace>Treadix.Tests</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Treadix.AI\Treadix.AI.csproj" />
     <ProjectReference Include="..\..\src\Treadix.Domain\Treadix.Domain.csproj" />
     <ProjectReference Include="..\..\src\Treadix.Application\Treadix.Application.csproj" />
     <ProjectReference Include="..\..\src\Treadix.Infrastructure\Treadix.Infrastructure.csproj" />
