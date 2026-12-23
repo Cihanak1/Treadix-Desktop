@@ -61,11 +61,19 @@ internal static class Program
             var themeManager = provider.GetRequiredService<DevExpressThemeManager>();
             themeManager.ApplySavedTheme();
 
-            // Veritabanı başlangıç kontrolü ve akademik demo verisi
+            // Zengin akademik demo veritabanı (120 ürün, 12 marka, 4 depo, 260 satış, 85 alış — idempotent)
             using (var scope = provider.CreateScope())
             {
-                var bootstrapper = scope.ServiceProvider.GetRequiredService<DatabaseBootstrapper>();
-                bootstrapper.InitializeAsync(seedDemoData: preferences.Current.DemoMode).GetAwaiter().GetResult();
+                if (preferences.Current.DemoMode)
+                {
+                    var seeder = scope.ServiceProvider.GetRequiredService<AcademicDemoSeeder>();
+                    seeder.SeedRichAcademicDatasetAsync().GetAwaiter().GetResult();
+                }
+                else
+                {
+                    var bootstrapper = scope.ServiceProvider.GetRequiredService<DatabaseBootstrapper>();
+                    bootstrapper.InitializeAsync(seedDemoData: false).GetAwaiter().GetResult();
+                }
             }
 
             var qaIdx = Array.FindIndex(args, a => a.Equals("--qa-capture", StringComparison.OrdinalIgnoreCase));
@@ -136,7 +144,7 @@ internal static class Program
             }
             else
             {
-                opt.UseSqlite($"Data Source={AppPaths.DemoDatabasePath}");
+                opt.UseSqlite($"Data Source={AppPaths.RichAcademicDemoDatabasePath}");
             }
         });
 
@@ -158,6 +166,7 @@ internal static class Program
 
         // Scoped Core Services
         services.AddScoped<DatabaseBootstrapper>();
+        services.AddScoped<AcademicDemoSeeder>();
         services.AddScoped<StockEngine>();
         services.AddScoped<IStockEngine>(sp => sp.GetRequiredService<StockEngine>());
         services.AddScoped<DocumentWorkflowService>();
@@ -252,6 +261,34 @@ internal static class Program
             await Task.Delay(350);
             WinFormsApp.DoEvents();
             CaptureControlToPng(mainForm, Path.Combine(outputDir, "15_dashboard_1920x1080_light.png"));
+
+            // Key modal dialogs (ProductEditor, SalesEditor, PurchaseEditor)
+            var scopeFactory = provider.GetRequiredService<IServiceScopeFactory>();
+            var session = provider.GetRequiredService<AppSessionContext>();
+            using (var pe = new Views.Products.ProductEditorForm(scopeFactory, session))
+            {
+                pe.Show(mainForm);
+                await Task.Delay(300);
+                WinFormsApp.DoEvents();
+                CaptureControlToPng(pe, Path.Combine(outputDir, "16_dialog_product_editor_light.png"));
+                pe.Close();
+            }
+            using (var se = new Views.Sales.SalesEditorForm(scopeFactory, session))
+            {
+                se.Show(mainForm);
+                await Task.Delay(300);
+                WinFormsApp.DoEvents();
+                CaptureControlToPng(se, Path.Combine(outputDir, "17_dialog_sales_editor_light.png"));
+                se.Close();
+            }
+            using (var poe = new Views.Purchases.PurchaseEditorForm(scopeFactory, session))
+            {
+                poe.Show(mainForm);
+                await Task.Delay(300);
+                WinFormsApp.DoEvents();
+                CaptureControlToPng(poe, Path.Combine(outputDir, "18_dialog_purchase_editor_light.png"));
+                poe.Close();
+            }
 
             mainForm.Close();
         }

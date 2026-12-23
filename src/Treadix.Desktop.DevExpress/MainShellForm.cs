@@ -56,7 +56,7 @@ public sealed class MainShellForm : FluentDesignForm
         _themeManager = themeManager;
         _preferences = preferences;
 
-        Text = "Treadix — Lastik Satış, Stok ve Cari Hesap Yönetim Sistemi";
+        Text = "Treadix ERP";
         Icon = BrandAssetProvider.CreateAppIcon();
         StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(1366, 768);
@@ -133,26 +133,26 @@ public sealed class MainShellForm : FluentDesignForm
 
         var titleStack = new Panel
         {
-            Dock = DockStyle.Left,
-            Width = 340,
+            Dock = DockStyle.Fill,
+            Padding = new Padding(0, 2, 12, 0),
             BackColor = Color.Transparent
         };
         _lblModuleTitle = new LabelControl
         {
             Text = "Kontrol Paneli",
             Font = DevExpressThemeManager.UiTitleFont,
-            Location = new Point(0, 2),
-            AutoSizeMode = LabelAutoSizeMode.Default
+            Dock = DockStyle.Top,
+            AutoSizeMode = LabelAutoSizeMode.Vertical
         };
         _lblModuleSubtitle = new LabelControl
         {
             Text = "Treadix Kurumsal Lastik ve Depo Yönetimi",
             Font = new Font("Segoe UI", 8.5f, FontStyle.Regular),
-            Location = new Point(0, 26),
-            AutoSizeMode = LabelAutoSizeMode.Default
+            Dock = DockStyle.Top,
+            AutoSizeMode = LabelAutoSizeMode.Vertical
         };
-        titleStack.Controls.Add(_lblModuleTitle);
         titleStack.Controls.Add(_lblModuleSubtitle);
+        titleStack.Controls.Add(_lblModuleTitle);
 
         var rightActions = new FlowLayoutPanel
         {
@@ -453,10 +453,11 @@ public sealed class MainShellForm : FluentDesignForm
         _lblStatusShortcuts.Appearance.ForeColor = _themeManager.TextMuted;
 
         var isDemo = _preferences.Current.DemoMode;
-        _lblConnectionStatus.Text = isDemo ? "SQLite Demo" : "PostgreSQL";
-        _lblConnectionStatus.Appearance.BackColor = isDemo ? _themeManager.StatusInfo : _themeManager.StatusSuccess;
-        _lblConnectionStatus.Appearance.ForeColor = Color.White;
+        _lblConnectionStatus.Text = isDemo ? "Demo Modu" : "PostgreSQL";
+        _lblConnectionStatus.Appearance.BackColor = isDemo ? _themeManager.StatusInfoBg : _themeManager.StatusSuccessBg;
+        _lblConnectionStatus.Appearance.ForeColor = isDemo ? _themeManager.StatusInfo : _themeManager.StatusSuccess;
         _lblConnectionStatus.Appearance.Options.UseBackColor = true;
+        _lblConnectionStatus.Appearance.Options.UseForeColor = true;
     }
 
     public void UpdateHeaderState()
