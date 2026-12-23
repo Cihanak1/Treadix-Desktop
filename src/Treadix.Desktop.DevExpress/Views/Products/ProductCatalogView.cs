@@ -1,0 +1,348 @@
+using System.Drawing;
+using DevExpress.Utils;
+using DevExpress.XtraEditors;
+using DevExpress.XtraGrid;
+using DevExpress.XtraGrid.Views.Grid;
+using Microsoft.Extensions.DependencyInjection;
+using Treadix.Application.Contracts;
+using Treadix.Desktop.DevExpress.Services;
+using Treadix.Infrastructure.Services;
+using Treadix.Reporting.Import;
+using Treadix.Reporting.Tabular;
+
+namespace Treadix.Desktop.DevExpress.Views.Products;
+
+public sealed class ProductCatalogView : BaseModuleControl
+{
+    private readonly GridControl _grid = new();
+    private readonly GridView _view = new();
+    private readonly TextEdit _txtSearch = new();
+    private readonly LookUpEdit _cmbBrand = new();
+    private readonly LookUpEdit _cmbSeason = new();
+    private readonly CheckEdit _chkCriticalOnly = new() { Text = "Sadece Kritik Stok" };
+    private readonly LabelControl _lblPageInfo = new();
+    private readonly SimpleButton _btnPrev;
+    private readonly SimpleButton _btnNext;
+
+    private int _currentPage = 1;
+    private int _totalPages = 1;
+    private const int PageSize = 50;
+    private IReadOnlyList<ProductCatalogItemDto> _currentRows = [];
+
+    public override string ModuleTitle => "Ürün Kataloğu";
+    public override string ModuleSubtitle => "Lastik ebat, DOT, çoklu barkod, fiyatlandırma ve Excel aktarım yönetimi";
+
+    public ProductCatalogView(
+        IServiceScopeFactory scopeFactory,
+        AppSessionContext session,
+        UiNotificationService notifications,
+        DevExpressThemeManager themeManager)
+        : base(scopeFactory, session, notifications, themeManager)
+    {
+        var toolbar = GridStyleHelper.CreateToolbarPanel(48);
+        var leftBar = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
+        var rightBar = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
+
+        leftBar.Controls.Add(GridStyleHelper.CreateToolbarButton("Yeni Ürün", (_, _) => OnNewRequested(), primary: true, width: 102));
+        leftBar.Controls.Add(GridStyleHelper.CreateToolbarButton("Düzenle", (_, _) => OnEditRequested(), width: 88));
+        leftBar.Controls.Add(GridStyleHelper.CreateToolbarButton("Sil / Pasifleştir", (_, _) => OnDeleteRequested(), width: 118));
+        leftBar.Controls.Add(GridStyleHelper.CreateToolbarButton("Analitik", async (_, _) => await ShowSelectedAnalyticsAsync(), width: 86));
+        leftBar.Controls.Add(GridStyleHelper.CreateToolbarButton("Excel İçe Aktar", async (_, _) => await ImportExcelAsync(), width: 118));
+        leftBar.Controls.Add(GridStyleHelper.CreateToolbarButton("Excel Dışa Aktar", async (_, _) => await ExportExcelAsync(), width: 122));
+
+        _txtSearch.Width = 210;
+        _txtSearch.Height = 30;
+        _txtSearch.Properties.NullValuePrompt = "SKU, ebat (205/55R16), barkod...";
+        _txtSearch.Properties.NullValuePromptShowForEmptyValue = true;
+        _txtSearch.KeyDown += async (_, e) =>
+        {
+            if (e.KeyCode == Keys.Enter)
+            {
+                e.SuppressKeyPress = true;
+                _currentPage = 1;
+                await RefreshDataAsync();
+            }
+        };
+
+        _cmbBrand.Width = 125;
+        _cmbBrand.Properties.NullText = "Tüm Markalar";
+        _cmbBrand.Properties.DisplayMember = "Name";
+        _cmbBrand.Properties.ValueMember = "Id";
+        _cmbBrand.EditValueChanged += async (_, _) => { _currentPage = 1; await RefreshDataAsync(); };
+
+        _cmbSeason.Width = 115;
+        _cmbSeason.Properties.NullText = "Tüm Mevsimler";
+        _cmbSeason.Properties.DisplayMember = "Name";
+        _cmbSeason.Properties.ValueMember = "Id";
+        _cmbSeason.EditValueChanged += async (_, _) => { _currentPage = 1; await RefreshDataAsync(); };
+
+        _chkCriticalOnly.AutoSize = true;
+        _chkCriticalOnly.Margin = new Padding(6, 6, 6, 0);
+        _chkCriticalOnly.CheckedChanged += async (_, _) => { _currentPage = 1; await RefreshDataAsync(); };
+
+        rightBar.Controls.Add(_txtSearch);
+        rightBar.Controls.Add(_cmbBrand);
+        rightBar.Controls.Add(_cmbSeason);
+        rightBar.Controls.Add(_chkCriticalOnly);
+        rightBar.Controls.Add(GridStyleHelper.CreateToolbarButton("Filtrele", async (_, _) => { _currentPage = 1; await RefreshDataAsync(); }, width: 76));
+
+        toolbar.Controls.Add(rightBar);
+        toolbar.Controls.Add(leftBar);
+
+        GridStyleHelper.ConfigureEnterpriseGrid(_grid, _view);
+        _view.DoubleClick += (_, _) => OnEditRequested();
+        _view.RowCellStyle += OnRowCellStyle;
+
+        var pager = new PanelControl { Dock = DockStyle.Bottom, Height = 38, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(12, 4, 12, 4) };
+        _lblPageInfo.Dock = DockStyle.Left;
+        _lblPageInfo.AutoSizeMode = LabelAutoSizeMode.Default;
+        _lblPageInfo.Font = new Font("Segoe UI", 9f);
+
+        _btnNext = GridStyleHelper.CreateToolbarButton("Sonraki >", async (_, _) =>
+        {
+            if (_currentPage < _totalPages) { _currentPage++; await RefreshDataAsync(); }
+        }, width: 92);
+        _btnNext.Dock = DockStyle.Right;
+
+        _btnPrev = GridStyleHelper.CreateToolbarButton("< Önceki", async (_, _) =>
+        {
+            if (_currentPage > 1) { _currentPage--; await RefreshDataAsync(); }
+        }, width: 92);
+        _btnPrev.Dock = DockStyle.Right;
+
+        pager.Controls.Add(_lblPageInfo);
+        pager.Controls.Add(_btnPrev);
+        pager.Controls.Add(_btnNext);
+
+        var gridHost = new PanelControl { Dock = DockStyle.Fill, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(12, 4, 12, 4) };
+        gridHost.Controls.Add(_grid);
+
+        Controls.Add(gridHost);
+        Controls.Add(toolbar);
+        Controls.Add(pager);
+    }
+
+    public override async Task RefreshDataAsync(CancellationToken ct = default)
+    {
+        await RunSafeAsync(async token =>
+        {
+            using var scope = ScopeFactory.CreateScope();
+            var master = scope.ServiceProvider.GetRequiredService<MasterDataService>();
+            var catalog = scope.ServiceProvider.GetRequiredService<ProductCatalogService>();
+
+            if (_cmbBrand.Properties.DataSource is null)
+            {
+                var brands = (await master.GetBrandsAsync(pageSize: 200, ct: token)).Items.ToList();
+                brands.Insert(0, new Domain.Entities.Brand { Id = 0, Name = "Tüm Markalar" });
+                _cmbBrand.Properties.DataSource = brands;
+
+                var seasons = (await master.GetSeasonsAsync(token)).ToList();
+                seasons.Insert(0, new Domain.Entities.Season { Id = 0, Name = "Tüm Mevsimler" });
+                _cmbSeason.Properties.DataSource = seasons;
+            }
+
+            long? brandId = _cmbBrand.EditValue is long b && b > 0 ? b : null;
+            long? seasonId = _cmbSeason.EditValue is long s && s > 0 ? s : null;
+
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var pageResult = await catalog.SearchAsync(new ProductFilterQuery(
+                SearchText: _txtSearch.Text.Trim(),
+                BrandId: brandId,
+                SeasonId: seasonId,
+                ActiveOnly: true,
+                CriticalStockOnly: _chkCriticalOnly.Checked,
+                Page: _currentPage,
+                PageSize: PageSize), token);
+            sw.Stop();
+
+            _currentRows = pageResult.Items;
+            _totalPages = pageResult.TotalPages;
+
+            var displayRows = pageResult.Items.Select(x => new
+            {
+                x.Id,
+                SKU = x.Code,
+                Marka = x.BrandName,
+                Desen = x.PatternName,
+                Mevsim = x.SeasonName,
+                Ebat = x.TireSize,
+                DOT = string.IsNullOrEmpty(x.Dot) ? "-" : x.Dot,
+                Barkod = x.Barcodes.Count > 0 ? string.Join(", ", x.Barcodes) : "-",
+                Alis = x.PurchasePrice,
+                Satis = x.SalePrice,
+                KDV = $"%{x.VatRate}",
+                Stok = x.TotalStock,
+                MinStok = x.MinimumStock
+            }).ToList();
+
+            _grid.DataSource = displayRows;
+            ConfigureColumns();
+
+            _lblPageInfo.Text = $"Toplam {pageResult.TotalCount:N0} ürün  |  Sayfa {_currentPage} / {_totalPages}  |  Sorgu: {sw.ElapsedMilliseconds} ms";
+            _btnPrev.Enabled = _currentPage > 1;
+            _btnNext.Enabled = _currentPage < _totalPages;
+        });
+    }
+
+    private void ConfigureColumns()
+    {
+        if (_view.Columns.Count == 0) return;
+        if (_view.Columns["Id"] is { } idCol) idCol.Visible = false;
+        if (_view.Columns["Alis"] is { } alis) { alis.Caption = "Alış (₺)"; GridStyleHelper.FormatCurrencyColumn(_view, "Alis"); }
+        if (_view.Columns["Satis"] is { } satis) { satis.Caption = "Satış (₺)"; GridStyleHelper.FormatCurrencyColumn(_view, "Satis"); }
+        if (_view.Columns["MinStok"] is { } ms) ms.Caption = "Min. Stok";
+        if (_view.Columns["SKU"] is { } sku) sku.AppearanceCell.Font = DevExpressThemeManager.MonoFont;
+        if (_view.Columns["Ebat"] is { } ebat) ebat.AppearanceCell.Font = DevExpressThemeManager.MonoFont;
+    }
+
+    private void OnRowCellStyle(object sender, RowCellStyleEventArgs e)
+    {
+        if (e.Column.FieldName != "Stok") return;
+        if (e.CellValue is not int qty) return;
+        var minStock = _view.GetRowCellValue(e.RowHandle, "MinStok") is int m ? m : 4;
+
+        if (qty <= 4 || qty < minStock)
+        {
+            e.Appearance.BackColor = ThemeManager.StatusDangerBg;
+            e.Appearance.ForeColor = ThemeManager.StatusDanger;
+            e.Appearance.Font = new Font("Consolas", 9.5f, FontStyle.Bold);
+        }
+        else if (qty == minStock)
+        {
+            e.Appearance.BackColor = ThemeManager.StatusWarningBg;
+            e.Appearance.ForeColor = ThemeManager.StatusWarning;
+            e.Appearance.Font = new Font("Consolas", 9.5f, FontStyle.Bold);
+        }
+        else
+        {
+            e.Appearance.ForeColor = ThemeManager.StatusSuccess;
+            e.Appearance.Font = new Font("Consolas", 9.5f, FontStyle.Bold);
+        }
+    }
+
+    public override void ApplyGlobalSearch(string searchText)
+    {
+        _txtSearch.Text = searchText;
+        _currentPage = 1;
+        _ = RefreshDataAsync();
+    }
+
+    public override void OnNewRequested()
+    {
+        if (!Session.HasPermission("Stock.*"))
+        {
+            Notifications.Warning("Yetkisiz İşlem", "Ürün ekleme yetkiniz bulunmuyor.");
+            return;
+        }
+        using var form = new ProductEditorForm(ScopeFactory, Session);
+        if (form.ShowDialog(this) == DialogResult.OK)
+        {
+            Notifications.Success("Ürün Eklendi", $"{form.SavedProduct?.Code} kataloğa kaydedildi.");
+            _ = RefreshDataAsync();
+        }
+    }
+
+    public override void OnEditRequested()
+    {
+        var id = GetSelectedProductId();
+        if (!id.HasValue) return;
+        if (!Session.HasPermission("Stock.*"))
+        {
+            Notifications.Warning("Yetkisiz İşlem", "Ürün düzenleme yetkiniz bulunmuyor.");
+            return;
+        }
+
+        using var form = new ProductEditorForm(ScopeFactory, Session, id.Value);
+        if (form.ShowDialog(this) == DialogResult.OK)
+        {
+            Notifications.Success("Ürün Güncellendi", $"{form.SavedProduct?.Code} güncellendi.");
+            _ = RefreshDataAsync();
+        }
+    }
+
+    public override void OnDeleteRequested()
+    {
+        var id = GetSelectedProductId();
+        if (!id.HasValue) return;
+        if (!Session.HasPermission("Stock.*"))
+        {
+            Notifications.Warning("Yetkisiz İşlem", "Ürün silme yetkiniz bulunmuyor.");
+            return;
+        }
+        if (!Notifications.Confirm("Ürün Silme Onayı", "Seçili ürünü silmek/pasife almak istiyor musunuz?"))
+            return;
+
+        _ = RunSafeAsync(async ct =>
+        {
+            using var scope = ScopeFactory.CreateScope();
+            var catalog = scope.ServiceProvider.GetRequiredService<ProductCatalogService>();
+            var deleted = await catalog.DeleteOrDeactivateAsync(id.Value, Session.UserId, ct);
+            Notifications.Info("Ürün İşlemi", deleted ? "Ürün kalıcı olarak silindi." : "Hareket geçmişi olduğu için ürün pasife alındı.");
+            await RefreshDataAsync(ct);
+        });
+    }
+
+    private long? GetSelectedProductId()
+    {
+        var handle = _view.FocusedRowHandle;
+        if (handle < 0) return null;
+        return _view.GetRowCellValue(handle, "Id") is long id ? id : null;
+    }
+
+    private async Task ShowSelectedAnalyticsAsync()
+    {
+        var id = GetSelectedProductId();
+        if (!id.HasValue) return;
+        await RunSafeAsync(async ct =>
+        {
+            using var scope = ScopeFactory.CreateScope();
+            var catalog = scope.ServiceProvider.GetRequiredService<ProductCatalogService>();
+            var a = await catalog.GetAnalyticsAsync(id.Value, ct);
+            var whLines = string.Join(Environment.NewLine, a.WarehouseBreakdown.Select(w => $"  • {w.WarehouseName}: {w.Quantity} adet"));
+            var msg = $"Toplam Stok: {a.TotalStock} adet\nStok Maliyet Değeri: {a.TotalStockValue:N2} ₺\nToplam Satılan: {a.TotalSoldQuantity} adet\n\nDepo Dağılımı:\n{(string.IsNullOrEmpty(whLines) ? "  Stok kaydı yok" : whLines)}";
+            XtraMessageBox.Show(this, msg, "Ürün Stok Analitiği", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        });
+    }
+
+    private async Task ExportExcelAsync()
+    {
+        using var sfd = new SaveFileDialog { Filter = "Excel Dosyası (*.xlsx)|*.xlsx", FileName = $"Treadix_Urunler_{DateTime.Now:yyyyMMdd_HHmm}.xlsx" };
+        if (sfd.ShowDialog(this) != DialogResult.OK) return;
+
+        await RunSafeAsync(async ct =>
+        {
+            using var scope = ScopeFactory.CreateScope();
+            var exporter = scope.ServiceProvider.GetRequiredService<TabularExportImportService>();
+            var headers = new[] { "SKU", "Marka", "Desen", "Mevsim", "Ebat", "DOT", "Barkod", "Alış Fiyatı", "Satış Fiyatı", "KDV %", "Stok", "Min. Stok" };
+            var rows = _currentRows.Select(x => (IReadOnlyList<object?>)[
+                x.Code, x.BrandName, x.PatternName, x.SeasonName, x.TireSize, x.Dot,
+                string.Join(", ", x.Barcodes), x.PurchasePrice, x.SalePrice, x.VatRate, x.TotalStock, x.MinimumStock]);
+
+            await exporter.ExportToExcelAsync(sfd.FileName, "Ürünler", headers, rows, ct);
+            Notifications.Success("Excel Aktarımı", $"Dosya kaydedildi: {Path.GetFileName(sfd.FileName)}");
+        });
+    }
+
+    private async Task ImportExcelAsync()
+    {
+        if (!Session.HasPermission("Stock.*"))
+        {
+            Notifications.Warning("Yetkisiz İşlem", "Toplu ürün aktarım yetkiniz bulunmuyor.");
+            return;
+        }
+        using var ofd = new OpenFileDialog { Filter = "Excel Dosyası (*.xlsx)|*.xlsx" };
+        if (ofd.ShowDialog(this) != DialogResult.OK) return;
+
+        await RunSafeAsync(async ct =>
+        {
+            using var scope = ScopeFactory.CreateScope();
+            var importer = scope.ServiceProvider.GetRequiredService<ProductBulkImportService>();
+            var report = await importer.ImportFromExcelAsync(ofd.FileName, Session.UserId, ct);
+            var errSummary = report.Errors.Count > 0 ? $"\n\nİlk hatalar:\n{string.Join(Environment.NewLine, report.Errors.Take(8))}" : string.Empty;
+            XtraMessageBox.Show(this,
+                $"Mod: {report.Mode}\nToplam Satır: {report.TotalRows}\nYeni Ürün: {report.CreatedProducts}\nGüncellenen Stok: {report.UpdatedStocks}\nAtlanan: {report.SkippedRows}{errSummary}",
+                "Excel İçe Aktarım Raporu", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            await RefreshDataAsync(ct);
+        });
+    }
+}
