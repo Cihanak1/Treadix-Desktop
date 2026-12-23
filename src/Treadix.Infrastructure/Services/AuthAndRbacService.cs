@@ -191,4 +191,30 @@ public sealed class AuthAndRbacService
         await _db.SaveChangesAsync(ct);
         return role;
     }
+
+    public async Task<IReadOnlyList<User>> GetUsersAsync(CancellationToken ct = default) =>
+        await _db.Users.AsNoTracking().Include(u => u.Role).OrderBy(u => u.Username).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Role>> GetRolesAsync(CancellationToken ct = default) =>
+        await _db.Roles.AsNoTracking().OrderBy(r => r.Name).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Permission>> GetPermissionsAsync(CancellationToken ct = default) =>
+        await _db.Permissions.AsNoTracking().OrderBy(p => p.Category).ThenBy(p => p.Code).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<AuditLog>> GetAuditLogsAsync(int take = 150, CancellationToken ct = default) =>
+        await _db.AuditLogs.AsNoTracking().OrderByDescending(a => a.Timestamp).Take(take).ToListAsync(ct);
+
+    public async Task ChangeOwnPasswordAsync(long userId, string currentPassword, string newPassword, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 6)
+            throw new ArgumentException("Yeni şifre en az 6 karakter olmalıdır.", nameof(newPassword));
+
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct)
+            ?? throw new InvalidOperationException($"Kullanıcı #{userId} bulunamadı.");
+
+        if (!_hasher.Verify(currentPassword, user.PasswordHash, user.PasswordSalt))
+            throw new InvalidOperationException("Mevcut şifreniz hatalı.");
+
+        await ResetPasswordAsync(userId, newPassword, userId, ct);
+    }
 }
