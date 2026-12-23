@@ -138,7 +138,12 @@ internal static class Program
         services.AddScoped<AuthAndRbacService>();
         services.AddScoped<ProductBulkImportService>();
 
-        // Forms
+        // Forms & Module Views
         services.AddTransient<MainShellForm>();
+        services.AddTransient<Views.Products.ProductCatalogView>();
+        services.AddTransient<Views.Stock.StockManagementView>();
+        services.AddTransient<Views.Warehouse.WarehouseAndTransferView>();
+        services.AddTransient<Views.Warehouse.InventoryCountView>();
+        services.AddTransient<Views.MasterData.MasterDataView>();
     }
 }

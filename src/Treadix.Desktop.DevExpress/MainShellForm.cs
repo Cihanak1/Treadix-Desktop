@@ -316,14 +316,14 @@ public sealed class MainShellForm : FluentDesignForm
             _moduleFactories[key] = _ => new PlaceholderModuleControl(title, _scopeFactory, _session, _notifications, _themeManager);
 
         AddDefault("dashboard", "Kontrol Paneli");
-        AddDefault("products", "Ürün Kataloğu");
-        AddDefault("stock", "Stok Yönetimi");
-        AddDefault("warehouses", "Depo ve Transfer");
-        AddDefault("inventory", "Fiziksel Sayım");
+        _moduleFactories["products"] = sp => sp.GetRequiredService<Views.Products.ProductCatalogView>();
+        _moduleFactories["stock"] = sp => sp.GetRequiredService<Views.Stock.StockManagementView>();
+        _moduleFactories["warehouses"] = sp => sp.GetRequiredService<Views.Warehouse.WarehouseAndTransferView>();
+        _moduleFactories["inventory"] = sp => sp.GetRequiredService<Views.Warehouse.InventoryCountView>();
         AddDefault("sales", "Satış İşlemleri");
         AddDefault("purchases", "Alış İşlemleri");
         AddDefault("finance", "Cari Hesap ve Finans");
-        AddDefault("masterdata", "Ana Veri Yönetimi");
+        _moduleFactories["masterdata"] = sp => sp.GetRequiredService<Views.MasterData.MasterDataView>();
         AddDefault("ai", "Treadix AI Asistan");
         AddDefault("hardware", "Barkod ve Etiket");
         AddDefault("admin", "Kullanıcı ve Güvenlik");
