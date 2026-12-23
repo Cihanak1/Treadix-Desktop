@@ -88,22 +88,23 @@ public sealed class PurchaseEditorForm : XtraForm
         var gridHost = new PanelControl { Dock = DockStyle.Fill, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(12, 4, 12, 4) };
         gridHost.Controls.Add(_grid);
 
-        var footer = new PanelControl { Dock = DockStyle.Bottom, Height = 64, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(12, 8, 12, 8) };
-        _lblTotals.Dock = DockStyle.Left;
-        _lblTotals.AutoSizeMode = LabelAutoSizeMode.Default;
-        _lblTotals.Font = new Font("Consolas", 10f, FontStyle.Bold);
+        var footer = new PanelControl { Dock = DockStyle.Bottom, Height = 92, BorderStyle = BorderStyles.Simple, Padding = new Padding(14, 8, 14, 8) };
+        _lblTotals.Dock = DockStyle.Top;
+        _lblTotals.Height = 28;
+        _lblTotals.AutoSizeMode = LabelAutoSizeMode.None;
+        _lblTotals.Font = new Font("Consolas", 10.2f, FontStyle.Bold);
 
-        var btnConfirm = GridStyleHelper.CreateToolbarButton("Kaydet ve Onayla", async (_, _) => await SaveAsync(true), primary: true, width: 146);
-        btnConfirm.Dock = DockStyle.Right;
-        var btnDraft = GridStyleHelper.CreateToolbarButton("Taslak Kaydet", async (_, _) => await SaveAsync(false), width: 118);
-        btnDraft.Dock = DockStyle.Right;
-        var btnCancel = GridStyleHelper.CreateToolbarButton("Vazgeç", (_, _) => { DialogResult = DialogResult.Cancel; Close(); }, width: 88);
-        btnCancel.Dock = DockStyle.Right;
+        var btnRow = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 36, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Color.Transparent };
+        var btnConfirm = GridStyleHelper.CreateToolbarButton("Kaydet ve Onayla", async (_, _) => await SaveAsync(true), primary: true, width: 150);
+        var btnDraft = GridStyleHelper.CreateToolbarButton("Taslak Kaydet", async (_, _) => await SaveAsync(false), width: 122);
+        var btnCancel = GridStyleHelper.CreateToolbarButton("Vazgeç", (_, _) => { DialogResult = DialogResult.Cancel; Close(); }, width: 92);
 
+        btnRow.Controls.Add(btnConfirm);
+        btnRow.Controls.Add(btnDraft);
+        btnRow.Controls.Add(btnCancel);
+
+        footer.Controls.Add(btnRow);
         footer.Controls.Add(_lblTotals);
-        footer.Controls.Add(btnCancel);
-        footer.Controls.Add(btnDraft);
-        footer.Controls.Add(btnConfirm);
 
         Controls.Add(gridHost);
         Controls.Add(header);
@@ -209,8 +210,27 @@ public sealed class PurchaseEditorForm : XtraForm
         }
     }
 
+    public void SeedSampleLinesForPreview(int count = 3)
+    {
+        foreach (var p in _products.Take(count))
+        {
+            _lines.Add(new PurchaseLineRow
+            {
+                ProductId = p.Id,
+                SKU = p.Code,
+                Ebat = $"{p.BrandName} {p.TireSize}",
+                Miktar = 10,
+                BirimMaliyet = p.PurchasePrice,
+                Iskonto = 3m,
+                Kdv = p.VatRate
+            });
+        }
+        Recalc();
+    }
+
     private sealed class PurchaseLineRow
     {
+        [Browsable(false)]
         public long ProductId { get; set; }
         public string SKU { get; set; } = string.Empty;
         public string Ebat { get; set; } = string.Empty;

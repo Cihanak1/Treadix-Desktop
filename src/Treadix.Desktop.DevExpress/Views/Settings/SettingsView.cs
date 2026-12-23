@@ -22,7 +22,7 @@ public sealed class SettingsView : BaseModuleControl
     private readonly CheckEdit _chkAiEnabled = new() { Text = "Treadix AI Asistanı Etkinleştir" };
 
     public override string ModuleTitle => "Sistem Ayarları ve Hakkında";
-    public override string ModuleSubtitle => "Veritabanı, tema, yazıcı, barkod, Ollama AI yapılandırması ve uygulama bilgileri";
+    public override string ModuleSubtitle => "Veritabanı, tema, yazıcı, barkod ve Ollama AI yapılandırması";
 
     public SettingsView(
         IServiceScopeFactory scopeFactory,
@@ -84,6 +84,17 @@ public sealed class SettingsView : BaseModuleControl
         Controls.Add(layout);
         Controls.Add(toolbar);
         LoadFromStore();
+    }
+
+    protected override void OnThemeChanged(bool isDark)
+    {
+        _cmbTheme.EditValue = isDark ? "Koyu Tema (WXI Darkness)" : "Açık Tema (WXI)";
+    }
+
+    public override Task RefreshDataAsync(CancellationToken ct = default)
+    {
+        _cmbTheme.EditValue = ThemeManager.IsDark ? "Koyu Tema (WXI Darkness)" : "Açık Tema (WXI)";
+        return Task.CompletedTask;
     }
 
     private void LoadFromStore()

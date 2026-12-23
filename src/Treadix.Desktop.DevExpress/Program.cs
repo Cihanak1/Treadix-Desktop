@@ -263,32 +263,48 @@ internal static class Program
             WinFormsApp.DoEvents();
             CaptureControlToPng(mainForm, Path.Combine(outputDir, "15_dashboard_1920x1080_light.png"));
 
-            // Key modal dialogs (ProductEditor, SalesEditor, PurchaseEditor)
+            // Key modal dialogs (Light & Dark, including 3-item populated Sales & Purchase forms)
             var scopeFactory = provider.GetRequiredService<IServiceScopeFactory>();
             var session = provider.GetRequiredService<AppSessionContext>();
-            using (var pe = new Views.Products.ProductEditorForm(scopeFactory, session))
+            foreach (var (dark, suf) in new[] { (false, "light"), (true, "dark") })
             {
-                pe.Show(mainForm);
-                await Task.Delay(300);
-                WinFormsApp.DoEvents();
-                CaptureControlToPng(pe, Path.Combine(outputDir, "16_dialog_product_editor_light.png"));
-                pe.Close();
-            }
-            using (var se = new Views.Sales.SalesEditorForm(scopeFactory, session))
-            {
-                se.Show(mainForm);
-                await Task.Delay(300);
-                WinFormsApp.DoEvents();
-                CaptureControlToPng(se, Path.Combine(outputDir, "17_dialog_sales_editor_light.png"));
-                se.Close();
-            }
-            using (var poe = new Views.Purchases.PurchaseEditorForm(scopeFactory, session))
-            {
-                poe.Show(mainForm);
-                await Task.Delay(300);
-                WinFormsApp.DoEvents();
-                CaptureControlToPng(poe, Path.Combine(outputDir, "18_dialog_purchase_editor_light.png"));
-                poe.Close();
+                themeManager.ApplyTheme(dark, persist: false);
+                using (var pe = new Views.Products.ProductEditorForm(scopeFactory, session))
+                {
+                    pe.Show(mainForm);
+                    await Task.Delay(260);
+                    WinFormsApp.DoEvents();
+                    CaptureControlToPng(pe, Path.Combine(outputDir, $"16_dialog_product_new_{suf}.png"));
+                    pe.Close();
+                }
+                using (var peEdit = new Views.Products.ProductEditorForm(scopeFactory, session, productId: 1))
+                {
+                    peEdit.Show(mainForm);
+                    await Task.Delay(260);
+                    WinFormsApp.DoEvents();
+                    CaptureControlToPng(peEdit, Path.Combine(outputDir, $"17_dialog_product_edit_{suf}.png"));
+                    peEdit.Close();
+                }
+                using (var se = new Views.Sales.SalesEditorForm(scopeFactory, session))
+                {
+                    se.Show(mainForm);
+                    await Task.Delay(280);
+                    se.SeedSampleLinesForPreview(3);
+                    await Task.Delay(180);
+                    WinFormsApp.DoEvents();
+                    CaptureControlToPng(se, Path.Combine(outputDir, $"18_dialog_sales_3items_{suf}.png"));
+                    se.Close();
+                }
+                using (var poe = new Views.Purchases.PurchaseEditorForm(scopeFactory, session))
+                {
+                    poe.Show(mainForm);
+                    await Task.Delay(280);
+                    poe.SeedSampleLinesForPreview(3);
+                    await Task.Delay(180);
+                    WinFormsApp.DoEvents();
+                    CaptureControlToPng(poe, Path.Combine(outputDir, $"19_dialog_purchase_3items_{suf}.png"));
+                    poe.Close();
+                }
             }
 
             mainForm.Close();

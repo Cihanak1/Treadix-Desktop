@@ -199,12 +199,22 @@ public sealed class ProductCatalogView : BaseModuleControl
     private void ConfigureColumns()
     {
         if (_view.Columns.Count == 0) return;
+        _view.OptionsCustomization.AllowColumnResizing = true;
+        _view.OptionsView.ColumnAutoWidth = false;
+
         if (_view.Columns["Id"] is { } idCol) idCol.Visible = false;
-        if (_view.Columns["Alis"] is { } alis) { alis.Caption = "Alış (₺)"; GridStyleHelper.FormatCurrencyColumn(_view, "Alis"); }
-        if (_view.Columns["Satis"] is { } satis) { satis.Caption = "Satış (₺)"; GridStyleHelper.FormatCurrencyColumn(_view, "Satis"); }
-        if (_view.Columns["MinStok"] is { } ms) ms.Caption = "Min. Stok";
-        if (_view.Columns["SKU"] is { } sku) sku.AppearanceCell.Font = DevExpressThemeManager.MonoFont;
-        if (_view.Columns["Ebat"] is { } ebat) ebat.AppearanceCell.Font = DevExpressThemeManager.MonoFont;
+        if (_view.Columns["SKU"] is { } sku) { sku.Width = 148; sku.AppearanceCell.Font = DevExpressThemeManager.MonoFont; }
+        if (_view.Columns["Marka"] is { } marka) marka.Width = 122;
+        if (_view.Columns["Desen"] is { } desen) desen.Width = 148;
+        if (_view.Columns["Mevsim"] is { } mev) mev.Width = 96;
+        if (_view.Columns["Ebat"] is { } ebat) { ebat.Width = 136; ebat.AppearanceCell.Font = DevExpressThemeManager.MonoFont; }
+        if (_view.Columns["DOT"] is { } dot) dot.Width = 64;
+        if (_view.Columns["Barkod"] is { } bc) { bc.Width = 132; bc.AppearanceCell.Font = DevExpressThemeManager.MonoFont; }
+        if (_view.Columns["Alis"] is { } alis) { alis.Width = 98; alis.Caption = "Alış (₺)"; GridStyleHelper.FormatCurrencyColumn(_view, "Alis"); }
+        if (_view.Columns["Satis"] is { } satis) { satis.Width = 98; satis.Caption = "Satış (₺)"; GridStyleHelper.FormatCurrencyColumn(_view, "Satis"); }
+        if (_view.Columns["KDV"] is { } kdv) kdv.Width = 62;
+        if (_view.Columns["Stok"] is { } stk) stk.Width = 72;
+        if (_view.Columns["MinStok"] is { } ms) { ms.Width = 76; ms.Caption = "Min. Stok"; }
     }
 
     private void OnRowCellStyle(object sender, RowCellStyleEventArgs e)

@@ -20,9 +20,9 @@ public sealed class DevExpressThemeManager
     public Color SurfacePanel => IsDark ? Color.FromArgb(32, 36, 43) : Color.White;
     public Color SurfaceSubtle => IsDark ? Color.FromArgb(40, 46, 56) : Color.FromArgb(237, 240, 245);
     public Color BorderDefault => IsDark ? Color.FromArgb(58, 66, 78) : Color.FromArgb(214, 220, 229);
-    public Color TextPrimary => IsDark ? Color.FromArgb(241, 245, 249) : Color.FromArgb(17, 24, 39);
-    public Color TextSecondary => IsDark ? Color.FromArgb(196, 206, 218) : Color.FromArgb(71, 85, 105);
-    public Color TextMuted => IsDark ? Color.FromArgb(148, 163, 184) : Color.FromArgb(100, 116, 139);
+    public Color TextPrimary => IsDark ? Color.FromArgb(245, 248, 252) : Color.FromArgb(17, 24, 39);
+    public Color TextSecondary => IsDark ? Color.FromArgb(212, 222, 234) : Color.FromArgb(71, 85, 105);
+    public Color TextMuted => IsDark ? Color.FromArgb(176, 188, 204) : Color.FromArgb(92, 108, 128);
 
     public Color StatusSuccess => IsDark ? Color.FromArgb(74, 222, 128) : Color.FromArgb(21, 128, 61);
     public Color StatusSuccessBg => IsDark ? Color.FromArgb(16, 56, 36) : Color.FromArgb(220, 252, 231);

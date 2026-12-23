@@ -40,8 +40,8 @@ public sealed class SalesEditorForm : XtraForm
 
         Text = "Yeni Satış Belgesi Oluştur";
         Icon = BrandAssetProvider.CreateAppIcon();
-        Size = new Size(920, 620);
-        MinimumSize = new Size(800, 520);
+        Size = new Size(1040, 640);
+        MinimumSize = new Size(920, 540);
         StartPosition = FormStartPosition.CenterParent;
         AutoScaleMode = AutoScaleMode.Dpi;
 
@@ -75,8 +75,8 @@ public sealed class SalesEditorForm : XtraForm
         row1.Controls.Add(_txtNote);
 
         var row2 = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 36, WrapContents = false, BackColor = Color.Transparent };
-        _txtBarcode.Width = 180;
-        _txtBarcode.Properties.NullValuePrompt = "Barkod okut / SKU + Enter";
+        _txtBarcode.Width = 155;
+        _txtBarcode.Properties.NullValuePrompt = "Barkod / SKU + Enter";
         _txtBarcode.Properties.NullValuePromptShowForEmptyValue = true;
         _txtBarcode.KeyDown += (_, e) =>
         {
@@ -87,17 +87,17 @@ public sealed class SalesEditorForm : XtraForm
             }
         };
 
-        _cmbProduct.Width = 240;
+        _cmbProduct.Width = 205;
         _cmbProduct.Properties.DisplayMember = "Code";
         _cmbProduct.Properties.ValueMember = "Id";
         _cmbProduct.Properties.NullText = "Ürün seçin...";
 
-        _spQty.Width = 68;
+        _spQty.Width = 64;
         _spQty.Properties.MinValue = 1;
         _spQty.Properties.MaxValue = 10000;
         _spQty.Properties.IsFloatValue = false;
 
-        _spDiscount.Width = 68;
+        _spDiscount.Width = 64;
         _spDiscount.Properties.MinValue = 0;
         _spDiscount.Properties.MaxValue = 100;
         _spDiscount.Properties.EditMask = "n1";
@@ -110,8 +110,8 @@ public sealed class SalesEditorForm : XtraForm
         row2.Controls.Add(_spQty);
         row2.Controls.Add(new LabelControl { Text = "İsk%:", Margin = new Padding(8, 7, 4, 0) });
         row2.Controls.Add(_spDiscount);
-        row2.Controls.Add(GridStyleHelper.CreateToolbarButton("Kalem Ekle", (_, _) => AddSelectedProductLine(), primary: true, width: 96));
-        row2.Controls.Add(GridStyleHelper.CreateToolbarButton("Satır Sil", (_, _) => RemoveSelectedLine(), width: 80));
+        row2.Controls.Add(GridStyleHelper.CreateToolbarButton("Kalem Ekle", (_, _) => AddSelectedProductLine(), primary: true, width: 100));
+        row2.Controls.Add(GridStyleHelper.CreateToolbarButton("Satır Sil", (_, _) => RemoveSelectedLine(), width: 88));
 
         header.Controls.Add(row2);
         header.Controls.Add(row1);
@@ -123,22 +123,23 @@ public sealed class SalesEditorForm : XtraForm
         var gridHost = new PanelControl { Dock = DockStyle.Fill, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(12, 4, 12, 4) };
         gridHost.Controls.Add(_grid);
 
-        var footer = new PanelControl { Dock = DockStyle.Bottom, Height = 64, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(12, 8, 12, 8) };
-        _lblTotals.Dock = DockStyle.Left;
-        _lblTotals.AutoSizeMode = LabelAutoSizeMode.Default;
-        _lblTotals.Font = new Font("Consolas", 10f, FontStyle.Bold);
+        var footer = new PanelControl { Dock = DockStyle.Bottom, Height = 92, BorderStyle = BorderStyles.Simple, Padding = new Padding(14, 8, 14, 8) };
+        _lblTotals.Dock = DockStyle.Top;
+        _lblTotals.Height = 28;
+        _lblTotals.AutoSizeMode = LabelAutoSizeMode.None;
+        _lblTotals.Font = new Font("Consolas", 10.2f, FontStyle.Bold);
 
-        var btnConfirm = GridStyleHelper.CreateToolbarButton("Kaydet ve Onayla", async (_, _) => await SaveAsync(confirmImmediately: true), primary: true, width: 146);
-        btnConfirm.Dock = DockStyle.Right;
-        var btnDraft = GridStyleHelper.CreateToolbarButton("Taslak Kaydet", async (_, _) => await SaveAsync(confirmImmediately: false), width: 118);
-        btnDraft.Dock = DockStyle.Right;
-        var btnCancel = GridStyleHelper.CreateToolbarButton("Vazgeç", (_, _) => { DialogResult = DialogResult.Cancel; Close(); }, width: 88);
-        btnCancel.Dock = DockStyle.Right;
+        var btnRow = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 36, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Color.Transparent };
+        var btnConfirm = GridStyleHelper.CreateToolbarButton("Kaydet ve Onayla", async (_, _) => await SaveAsync(confirmImmediately: true), primary: true, width: 150);
+        var btnDraft = GridStyleHelper.CreateToolbarButton("Taslak Kaydet", async (_, _) => await SaveAsync(confirmImmediately: false), width: 122);
+        var btnCancel = GridStyleHelper.CreateToolbarButton("Vazgeç", (_, _) => { DialogResult = DialogResult.Cancel; Close(); }, width: 92);
 
+        btnRow.Controls.Add(btnConfirm);
+        btnRow.Controls.Add(btnDraft);
+        btnRow.Controls.Add(btnCancel);
+
+        footer.Controls.Add(btnRow);
         footer.Controls.Add(_lblTotals);
-        footer.Controls.Add(btnCancel);
-        footer.Controls.Add(btnDraft);
-        footer.Controls.Add(btnConfirm);
 
         Controls.Add(gridHost);
         Controls.Add(header);
@@ -286,8 +287,15 @@ public sealed class SalesEditorForm : XtraForm
         }
     }
 
+    public void SeedSampleLinesForPreview(int count = 3)
+    {
+        foreach (var p in _products.Take(count))
+            AddOrIncrementProduct(p, 4, 5m);
+    }
+
     private sealed class SaleLineRow
     {
+        [Browsable(false)]
         public long ProductId { get; set; }
         public string SKU { get; set; } = string.Empty;
         public string Ebat { get; set; } = string.Empty;
