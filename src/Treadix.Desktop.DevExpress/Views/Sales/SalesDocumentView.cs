@@ -1,0 +1,205 @@
+using System.Drawing;
+using DevExpress.XtraEditors;
+using DevExpress.XtraGrid;
+using DevExpress.XtraGrid.Views.Grid;
+using Microsoft.Extensions.DependencyInjection;
+using Treadix.Desktop.DevExpress.Services;
+using Treadix.Domain.Enums;
+using Treadix.Domain.Parsing;
+using Treadix.Infrastructure.Services;
+using Treadix.Reporting.Pdf;
+
+namespace Treadix.Desktop.DevExpress.Views.Sales;
+
+public sealed class SalesDocumentView : BaseModuleControl
+{
+    private readonly GridControl _grid = new();
+    private readonly GridView _view = new();
+    private readonly ComboBoxEdit _cmbStatus = new();
+
+    public override string ModuleTitle => "Satış İşlemleri";
+    public override string ModuleSubtitle => "Çok kalemli satış belgeleri, stok yeterlilik kontrolü, atomik onay/iptal ve PDF fatura çıktısı";
+
+    public SalesDocumentView(
+        IServiceScopeFactory scopeFactory,
+        AppSessionContext session,
+        UiNotificationService notifications,
+        DevExpressThemeManager themeManager)
+        : base(scopeFactory, session, notifications, themeManager)
+    {
+        var toolbar = GridStyleHelper.CreateToolbarPanel(48);
+        var left = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
+        var right = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
+
+        left.Controls.Add(GridStyleHelper.CreateToolbarButton("Yeni Satış", (_, _) => OnNewRequested(), primary: true, width: 108));
+        left.Controls.Add(GridStyleHelper.CreateToolbarButton("Satışı Onayla", async (_, _) => await ConfirmSelectedAsync(), width: 112));
+        left.Controls.Add(GridStyleHelper.CreateToolbarButton("Satışı İptal Et", async (_, _) => await CancelSelectedAsync(), width: 116));
+        left.Controls.Add(GridStyleHelper.CreateToolbarButton("Taslağı Sil", async (_, _) => await DeleteSelectedAsync(), width: 96));
+        left.Controls.Add(GridStyleHelper.CreateToolbarButton("PDF Belge", async (_, _) => await ExportSelectedPdfAsync(), width: 104));
+
+        _cmbStatus.Width = 140;
+        _cmbStatus.Properties.TextEditStyle = global::DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
+        _cmbStatus.Properties.Items.AddRange(new object[] { "Tüm Durumlar", "Pending", "Confirmed", "Cancelled" });
+        _cmbStatus.SelectedIndex = 0;
+        _cmbStatus.SelectedIndexChanged += async (_, _) => await RefreshDataAsync();
+
+        right.Controls.Add(_cmbStatus);
+        right.Controls.Add(GridStyleHelper.CreateToolbarButton("Yenile", async (_, _) => await RefreshDataAsync(), width: 78));
+
+        toolbar.Controls.Add(right);
+        toolbar.Controls.Add(left);
+
+        GridStyleHelper.ConfigureEnterpriseGrid(_grid, _view);
+        _view.RowCellStyle += OnRowCellStyle;
+
+        var host = new PanelControl { Dock = DockStyle.Fill, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(12, 4, 12, 8) };
+        host.Controls.Add(_grid);
+        Controls.Add(host);
+        Controls.Add(toolbar);
+    }
+
+    public override async Task RefreshDataAsync(CancellationToken ct = default)
+    {
+        await RunSafeAsync(async token =>
+        {
+            using var scope = ScopeFactory.CreateScope();
+            var crud = scope.ServiceProvider.GetRequiredService<DocumentQueryAndCrudService>();
+
+            DocumentStatus? status = Enum.TryParse<DocumentStatus>(_cmbStatus.Text, out var parsed) ? parsed : null;
+            var result = await crud.FilterSalesAsync(new DocumentFilterRequest(Status: status, PageSize: 200), token);
+
+            _grid.DataSource = result.Items.Select(s => new
+            {
+                s.Id,
+                BelgeNo = $"SAT-{s.Id:0000}",
+                Musteri = s.CustomerName,
+                Depo = s.WarehouseName,
+                Kalem = s.ItemCount,
+                GenelToplam = s.GrandTotal,
+                Durum = s.Status.ToString(),
+                Tarih = s.SoldAt.ToLocalTime().DateTime,
+                Not = s.Note ?? "-"
+            }).ToList();
+
+            if (_view.Columns["Id"] is { } idc) idc.Visible = false;
+            if (_view.Columns["Musteri"] is { } mc) mc.Caption = "Müşteri";
+            if (_view.Columns["GenelToplam"] is { } tc) { tc.Caption = "Genel Toplam (₺)"; GridStyleHelper.FormatCurrencyColumn(_view, "GenelToplam"); }
+            GridStyleHelper.FormatDateColumn(_view, "Tarih");
+        });
+    }
+
+    private void OnRowCellStyle(object sender, RowCellStyleEventArgs e)
+    {
+        if (e.Column.FieldName != "Durum") return;
+        var val = e.CellValue?.ToString();
+        if (val == nameof(DocumentStatus.Confirmed)) e.Appearance.ForeColor = ThemeManager.StatusSuccess;
+        else if (val == nameof(DocumentStatus.Pending)) e.Appearance.ForeColor = ThemeManager.StatusWarning;
+        else if (val == nameof(DocumentStatus.Cancelled)) e.Appearance.ForeColor = ThemeManager.StatusDanger;
+    }
+
+    public override void OnNewRequested()
+    {
+        if (!Session.HasPermission("Sales.*"))
+        {
+            Notifications.Warning("Yetkisiz İşlem", "Satış oluşturma yetkiniz bulunmuyor.");
+            return;
+        }
+        using var form = new SalesEditorForm(ScopeFactory, Session);
+        if (form.ShowDialog(this) == DialogResult.OK)
+        {
+            Notifications.Success("Satış Kaydedildi", form.AutoConfirmed
+                ? $"SAT-{form.CreatedSaleId:0000} onaylandı; stok ve cari bakiye güncellendi."
+                : $"SAT-{form.CreatedSaleId:0000} taslak olarak kaydedildi.");
+            _ = RefreshDataAsync();
+        }
+    }
+
+    private long? SelectedId => _view.FocusedRowHandle >= 0 && _view.GetRowCellValue(_view.FocusedRowHandle, "Id") is long id ? id : null;
+
+    private async Task ConfirmSelectedAsync()
+    {
+        var id = SelectedId;
+        if (!id.HasValue) return;
+        await RunSafeAsync(async ct =>
+        {
+            using var scope = ScopeFactory.CreateScope();
+            var wf = scope.ServiceProvider.GetRequiredService<DocumentWorkflowService>();
+            await wf.ConfirmSaleAsync(id.Value, Session.UserId, allowNegative: false, ct);
+            Notifications.Success("Satış Onaylandı", $"SAT-{id.Value:0000} onaylandı; stok düşüldü ve müşteri bakiyesi güncellendi.");
+            await RefreshDataAsync(ct);
+        }, "Satış Onay Hatası");
+    }
+
+    private async Task CancelSelectedAsync()
+    {
+        var id = SelectedId;
+        if (!id.HasValue) return;
+        if (!Notifications.Confirm("Satış İptali", $"SAT-{id.Value:0000} belgesini iptal edip stok ve müşteri cari bakiyesini geri almak istiyor musunuz?"))
+            return;
+
+        await RunSafeAsync(async ct =>
+        {
+            using var scope = ScopeFactory.CreateScope();
+            var wf = scope.ServiceProvider.GetRequiredService<DocumentWorkflowService>();
+            await wf.CancelSaleAsync(id.Value, Session.UserId, ct);
+            Notifications.Info("Satış İptal Edildi", $"SAT-{id.Value:0000} iptal edildi; stok ve cari bakiye geri alındı.");
+            await RefreshDataAsync(ct);
+        }, "Satış İptal Hatası");
+    }
+
+    private async Task DeleteSelectedAsync()
+    {
+        var id = SelectedId;
+        if (!id.HasValue) return;
+        await RunSafeAsync(async ct =>
+        {
+            using var scope = ScopeFactory.CreateScope();
+            var crud = scope.ServiceProvider.GetRequiredService<DocumentQueryAndCrudService>();
+            await crud.DeletePendingSaleAsync(id.Value, ct);
+            Notifications.Info("Taslak Silindi", $"SAT-{id.Value:0000} silindi.");
+            await RefreshDataAsync(ct);
+        });
+    }
+
+    private async Task ExportSelectedPdfAsync()
+    {
+        var id = SelectedId;
+        if (!id.HasValue) return;
+
+        using var sfd = new SaveFileDialog { Filter = "PDF Belgesi (*.pdf)|*.pdf", FileName = $"Treadix_Satis_SAT-{id.Value:0000}.pdf" };
+        if (sfd.ShowDialog(this) != DialogResult.OK) return;
+
+        await RunSafeAsync(async ct =>
+        {
+            using var scope = ScopeFactory.CreateScope();
+            var crud = scope.ServiceProvider.GetRequiredService<DocumentQueryAndCrudService>();
+            var pdf = scope.ServiceProvider.GetRequiredService<PdfDocumentGenerator>();
+
+            var sale = await crud.GetSaleDetailAsync(id.Value, ct)
+                ?? throw new InvalidOperationException("Satış detayı bulunamadı.");
+
+            var items = sale.Items.Select(i => new DocumentPdfItem(
+                i.Product?.Code ?? "-",
+                i.Product is not null
+                    ? $"{i.Product.Brand?.Name} {TireSizeParser.Format(i.Product.Width, i.Product.Height, i.Product.Radius, i.Product.LoadIndex, i.Product.SpeedIndex)}"
+                    : "Lastik",
+                i.Quantity, i.UnitPrice, i.DiscountRate, i.VatRate)).ToList();
+
+            var bytes = pdf.GenerateCommercialDocumentPdf(new DocumentPdfModel(
+                "Satış Faturası / Belgesi",
+                $"SAT-{sale.Id:0000}",
+                sale.SoldAt,
+                "Müşteri",
+                sale.Customer?.Name ?? "Perakende Müşteri",
+                sale.Warehouse?.Name ?? "-",
+                sale.Status.ToString(),
+                sale.Note,
+                items));
+
+            await File.WriteAllBytesAsync(sfd.FileName, bytes, ct);
+            Notifications.Success("PDF Belge Hazır", $"Kaydedildi: {Path.GetFileName(sfd.FileName)}");
+        });
+    }
+
+    public override void OnPrintRequested() => _ = ExportSelectedPdfAsync();
+}

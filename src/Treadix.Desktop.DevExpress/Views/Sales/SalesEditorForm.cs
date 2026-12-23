@@ -1,0 +1,300 @@
+using System.ComponentModel;
+using System.Drawing;
+using DevExpress.XtraEditors;
+using DevExpress.XtraGrid;
+using DevExpress.XtraGrid.Views.Grid;
+using Microsoft.Extensions.DependencyInjection;
+using Treadix.Application.Contracts;
+using Treadix.Desktop.DevExpress.Services;
+using Treadix.Domain.Finance;
+using Treadix.Infrastructure.Services;
+
+namespace Treadix.Desktop.DevExpress.Views.Sales;
+
+public sealed class SalesEditorForm : XtraForm
+{
+    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly AppSessionContext _session;
+
+    private readonly LookUpEdit _cmbCustomer = new();
+    private readonly LookUpEdit _cmbWarehouse = new();
+    private readonly TextEdit _txtBarcode = new();
+    private readonly LookUpEdit _cmbProduct = new();
+    private readonly SpinEdit _spQty = new() { Value = 1 };
+    private readonly SpinEdit _spDiscount = new() { Value = 0 };
+    private readonly TextEdit _txtNote = new();
+    private readonly GridControl _grid = new();
+    private readonly GridView _view = new();
+    private readonly LabelControl _lblTotals = new();
+
+    private readonly BindingList<SaleLineRow> _lines = [];
+    private IReadOnlyList<ProductCatalogItemDto> _products = [];
+
+    public long CreatedSaleId { get; private set; }
+    public bool AutoConfirmed { get; private set; }
+
+    public SalesEditorForm(IServiceScopeFactory scopeFactory, AppSessionContext session)
+    {
+        _scopeFactory = scopeFactory;
+        _session = session;
+
+        Text = "Yeni Satış Belgesi Oluştur";
+        Icon = BrandAssetProvider.CreateAppIcon();
+        Size = new Size(920, 620);
+        MinimumSize = new Size(800, 520);
+        StartPosition = FormStartPosition.CenterParent;
+        AutoScaleMode = AutoScaleMode.Dpi;
+
+        BuildUi();
+        Load += async (_, _) => await LoadLookupsAsync();
+    }
+
+    private void BuildUi()
+    {
+        var header = new PanelControl { Dock = DockStyle.Top, Height = 96, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(12, 8, 12, 8) };
+
+        var row1 = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 36, WrapContents = false, BackColor = Color.Transparent };
+        _cmbCustomer.Width = 240;
+        _cmbCustomer.Properties.DisplayMember = "Name";
+        _cmbCustomer.Properties.ValueMember = "Id";
+        _cmbCustomer.Properties.NullText = "Perakende / Müşteri Seçin...";
+
+        _cmbWarehouse.Width = 180;
+        _cmbWarehouse.Properties.DisplayMember = "Name";
+        _cmbWarehouse.Properties.ValueMember = "Id";
+
+        _txtNote.Width = 240;
+        _txtNote.Properties.NullValuePrompt = "Belge açıklaması / plaka...";
+        _txtNote.Properties.NullValuePromptShowForEmptyValue = true;
+
+        row1.Controls.Add(new LabelControl { Text = "Müşteri:", Margin = new Padding(0, 7, 6, 0) });
+        row1.Controls.Add(_cmbCustomer);
+        row1.Controls.Add(new LabelControl { Text = "Depo:", Margin = new Padding(12, 7, 6, 0) });
+        row1.Controls.Add(_cmbWarehouse);
+        row1.Controls.Add(new LabelControl { Text = "Not:", Margin = new Padding(12, 7, 6, 0) });
+        row1.Controls.Add(_txtNote);
+
+        var row2 = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 36, WrapContents = false, BackColor = Color.Transparent };
+        _txtBarcode.Width = 180;
+        _txtBarcode.Properties.NullValuePrompt = "Barkod okut / SKU + Enter";
+        _txtBarcode.Properties.NullValuePromptShowForEmptyValue = true;
+        _txtBarcode.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Enter)
+            {
+                e.SuppressKeyPress = true;
+                AddByBarcodeOrCode(_txtBarcode.Text);
+            }
+        };
+
+        _cmbProduct.Width = 240;
+        _cmbProduct.Properties.DisplayMember = "Code";
+        _cmbProduct.Properties.ValueMember = "Id";
+        _cmbProduct.Properties.NullText = "Ürün seçin...";
+
+        _spQty.Width = 68;
+        _spQty.Properties.MinValue = 1;
+        _spQty.Properties.MaxValue = 10000;
+        _spQty.Properties.IsFloatValue = false;
+
+        _spDiscount.Width = 68;
+        _spDiscount.Properties.MinValue = 0;
+        _spDiscount.Properties.MaxValue = 100;
+        _spDiscount.Properties.EditMask = "n1";
+
+        row2.Controls.Add(new LabelControl { Text = "Barkod:", Margin = new Padding(0, 7, 4, 0) });
+        row2.Controls.Add(_txtBarcode);
+        row2.Controls.Add(new LabelControl { Text = "Ürün:", Margin = new Padding(8, 7, 4, 0) });
+        row2.Controls.Add(_cmbProduct);
+        row2.Controls.Add(new LabelControl { Text = "Adet:", Margin = new Padding(8, 7, 4, 0) });
+        row2.Controls.Add(_spQty);
+        row2.Controls.Add(new LabelControl { Text = "İsk%:", Margin = new Padding(8, 7, 4, 0) });
+        row2.Controls.Add(_spDiscount);
+        row2.Controls.Add(GridStyleHelper.CreateToolbarButton("Kalem Ekle", (_, _) => AddSelectedProductLine(), primary: true, width: 96));
+        row2.Controls.Add(GridStyleHelper.CreateToolbarButton("Satır Sil", (_, _) => RemoveSelectedLine(), width: 80));
+
+        header.Controls.Add(row2);
+        header.Controls.Add(row1);
+
+        GridStyleHelper.ConfigureEnterpriseGrid(_grid, _view, editable: true);
+        _grid.DataSource = _lines;
+        _view.CellValueChanged += (_, _) => RecalculateTotals();
+
+        var gridHost = new PanelControl { Dock = DockStyle.Fill, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(12, 4, 12, 4) };
+        gridHost.Controls.Add(_grid);
+
+        var footer = new PanelControl { Dock = DockStyle.Bottom, Height = 64, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(12, 8, 12, 8) };
+        _lblTotals.Dock = DockStyle.Left;
+        _lblTotals.AutoSizeMode = LabelAutoSizeMode.Default;
+        _lblTotals.Font = new Font("Consolas", 10f, FontStyle.Bold);
+
+        var btnConfirm = GridStyleHelper.CreateToolbarButton("Kaydet ve Onayla", async (_, _) => await SaveAsync(confirmImmediately: true), primary: true, width: 146);
+        btnConfirm.Dock = DockStyle.Right;
+        var btnDraft = GridStyleHelper.CreateToolbarButton("Taslak Kaydet", async (_, _) => await SaveAsync(confirmImmediately: false), width: 118);
+        btnDraft.Dock = DockStyle.Right;
+        var btnCancel = GridStyleHelper.CreateToolbarButton("Vazgeç", (_, _) => { DialogResult = DialogResult.Cancel; Close(); }, width: 88);
+        btnCancel.Dock = DockStyle.Right;
+
+        footer.Controls.Add(_lblTotals);
+        footer.Controls.Add(btnCancel);
+        footer.Controls.Add(btnDraft);
+        footer.Controls.Add(btnConfirm);
+
+        Controls.Add(gridHost);
+        Controls.Add(header);
+        Controls.Add(footer);
+        RecalculateTotals();
+    }
+
+    private async Task LoadLookupsAsync()
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDataService>();
+        var catalog = scope.ServiceProvider.GetRequiredService<ProductCatalogService>();
+
+        var customers = (await master.GetCustomersAsync(pageSize: 300)).Items;
+        var warehouses = await master.GetWarehousesAsync();
+        _products = (await catalog.SearchAsync(new ProductFilterQuery(PageSize: 300))).Items;
+
+        _cmbCustomer.Properties.DataSource = customers;
+        _cmbWarehouse.Properties.DataSource = warehouses;
+        _cmbProduct.Properties.DataSource = _products;
+
+        if (customers.Count > 0) _cmbCustomer.EditValue = customers[0].Id;
+        if (warehouses.Count > 0) _cmbWarehouse.EditValue = warehouses[0].Id;
+        if (_products.Count > 0) _cmbProduct.EditValue = _products[0].Id;
+
+        ConfigureLineColumns();
+    }
+
+    private void ConfigureLineColumns()
+    {
+        if (_view.Columns["ProductId"] is { } pc) pc.Visible = false;
+        if (_view.Columns["SKU"] is { } sc) sc.OptionsColumn.AllowEdit = false;
+        if (_view.Columns["Ebat"] is { } ec) ec.OptionsColumn.AllowEdit = false;
+        if (_view.Columns["SatirToplam"] is { } tc) { tc.OptionsColumn.AllowEdit = false; tc.Caption = "Satır Toplamı (₺)"; GridStyleHelper.FormatCurrencyColumn(_view, "SatirToplam"); }
+        GridStyleHelper.FormatCurrencyColumn(_view, "BirimFiyat");
+    }
+
+    private void AddByBarcodeOrCode(string raw)
+    {
+        var term = (raw ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(term)) return;
+
+        var match = _products.FirstOrDefault(p =>
+            p.Code.Equals(term, StringComparison.OrdinalIgnoreCase)
+            || p.Barcodes.Any(b => b.Equals(term, StringComparison.OrdinalIgnoreCase)));
+
+        if (match is null)
+        {
+            XtraMessageBox.Show(this, $"'{term}' barkodu veya SKU ile eşleşen ürün bulunamadı.", "Barkod Bulunamadı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        AddOrIncrementProduct(match, (int)_spQty.Value, _spDiscount.Value);
+        _txtBarcode.Text = string.Empty;
+        _txtBarcode.Focus();
+    }
+
+    private void AddSelectedProductLine()
+    {
+        if (_cmbProduct.EditValue is not long pid) return;
+        var match = _products.FirstOrDefault(p => p.Id == pid);
+        if (match is null) return;
+        AddOrIncrementProduct(match, (int)_spQty.Value, _spDiscount.Value);
+    }
+
+    private void AddOrIncrementProduct(ProductCatalogItemDto p, int qty, decimal discount)
+    {
+        var existing = _lines.FirstOrDefault(l => l.ProductId == p.Id);
+        if (existing is not null)
+        {
+            existing.Miktar += qty;
+            _view.RefreshData();
+        }
+        else
+        {
+            _lines.Add(new SaleLineRow
+            {
+                ProductId = p.Id,
+                SKU = p.Code,
+                Ebat = $"{p.BrandName} {p.TireSize}",
+                Miktar = qty,
+                BirimFiyat = p.SalePrice,
+                Iskonto = discount,
+                Kdv = p.VatRate
+            });
+        }
+        RecalculateTotals();
+    }
+
+    private void RemoveSelectedLine()
+    {
+        if (_view.FocusedRowHandle < 0) return;
+        var idx = _view.GetDataSourceRowIndex(_view.FocusedRowHandle);
+        if (idx >= 0 && idx < _lines.Count)
+        {
+            _lines.RemoveAt(idx);
+            RecalculateTotals();
+        }
+    }
+
+    private void RecalculateTotals()
+    {
+        var calc = FinancialCalculator.CalculateDocumentTotals(
+            _lines.Select(l => FinancialCalculator.CalculateLine(l.Miktar, l.BirimFiyat, l.Iskonto, l.Kdv)));
+        _lblTotals.Text = $"Ara Toplam: {calc.GrossSubtotal:N2} ₺  |  İskonto: -{calc.TotalDiscount:N2} ₺  |  KDV: {calc.TotalVat:N2} ₺  |  GENEL TOPLAM: {calc.GrandTotal:N2} ₺";
+    }
+
+    private async Task SaveAsync(bool confirmImmediately)
+    {
+        if (_cmbWarehouse.EditValue is not long whId)
+        {
+            XtraMessageBox.Show(this, "Lütfen depo seçin.", "Eksik Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        if (_lines.Count == 0)
+        {
+            XtraMessageBox.Show(this, "Satış belgesine en az bir ürün kalemi ekleyin.", "Eksik Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var crud = scope.ServiceProvider.GetRequiredService<DocumentQueryAndCrudService>();
+            var wf = scope.ServiceProvider.GetRequiredService<DocumentWorkflowService>();
+
+            long? customerId = _cmbCustomer.EditValue is long cid && cid > 0 ? cid : null;
+            var inputs = _lines.Select(l => new DocumentLineInput(l.ProductId, l.Miktar, l.BirimFiyat, l.Iskonto, l.Kdv)).ToList();
+
+            var sale = await crud.CreateSaleAsync(customerId, whId, _session.UserId, inputs, _txtNote.Text);
+            CreatedSaleId = sale.Id;
+
+            if (confirmImmediately)
+            {
+                await wf.ConfirmSaleAsync(sale.Id, _session.UserId, allowNegative: false);
+                AutoConfirmed = true;
+            }
+
+            DialogResult = DialogResult.OK;
+            Close();
+        }
+        catch (Exception ex)
+        {
+            XtraMessageBox.Show(this, ex.Message, "Satış İşlemi Hatası", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private sealed class SaleLineRow
+    {
+        public long ProductId { get; set; }
+        public string SKU { get; set; } = string.Empty;
+        public string Ebat { get; set; } = string.Empty;
+        public int Miktar { get; set; }
+        public decimal BirimFiyat { get; set; }
+        public decimal Iskonto { get; set; }
+        public int Kdv { get; set; }
+        public decimal SatirToplam => FinancialCalculator.CalculateLine(Miktar, BirimFiyat, Iskonto, Kdv).TotalAmount;
+    }
+}
