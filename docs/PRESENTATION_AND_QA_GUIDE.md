@@ -34,7 +34,7 @@
 2. **Neden WinForms (DevExpress) seçtin?**
    - Ticari masaüstü ERP uygulamalarında yüksek veri yoğunluklu tablolar (`GridControl`), grafikler (`ChartControl`), `FluentDesignForm` ve hızlı klavye odaklı veri girişi konusunda en olgun ve kararlı ekosistem DevExpress WinForms'tur.
 3. **Projeyi neden tek proje yerine 9 katmanlı projeye böldün?**
-   - Sorumlulukların ayrılması (Separation of Concerns) için: `Treadix.Domain` hiçbir dış kütüphaneye bağımlı değildir; iş mantığı UI'dan bağımsız olduğu için xUnit ile arayüz açmadan 73 otomatik test koşulabilir.
+   - Sorumlulukların ayrılması (Separation of Concerns) için: `Treadix.Domain` hiçbir dış kütüphaneye bağımlı değildir; iş mantığı UI'dan bağımsız olduğu için xUnit ile arayüz açmadan 75 otomatik test (68 PASS, 0 FAIL, 7 Docker/PostgreSQL SKIPPED) tanımlanabilmiştir.
 4. **Dependency Injection (DI) projede nerede kullanılıyor?**
    - `src/Treadix.Desktop.DevExpress/Program.cs` içindeki `ConfigureServices` metodunda `IServiceCollection` ile tüm servisler (Singleton/Scoped/Transient) kaydedilir; formlar `IServiceScopeFactory` üzerinden scoped `TreadixDbContext` ve servisleri alır.
 5. **Neden UI formlarında doğrudan `TreadixDbContext` kullanmadın?**
@@ -48,11 +48,11 @@
 9. **WPF projesini neden silmedin?**
    - `Treadix.Desktop` önceki çekirdek aşamasında davranışsal referans olarak geliştirilmiştir; nihai teslim arayüzü `Treadix.Desktop.DevExpress` projesidir.
 10. **Uygulama internet olmadan çalışabiliyor mu?**
-    - Evet. Varsayılan akademik demo modu yerel SQLite (`treadix_demo.db`) kullanır; AI Asistan da yerel `localhost:11434` Ollama üzerinde tamamen çevrimdışı çalışır.
+    - Evet. Varsayılan akademik demo modu yerel SQLite (`treadix_academic_demo_v2.db`; 120 ürün, 12 marka, 4 depo, 30 müşteri, 15 tedarikçi, 260 satış, 85 alış, 32 transfer, 16 sayım) kullanır; AI Asistan da yerel `localhost:11434` Ollama üzerinde tamamen çevrimdışı çalışır.
 11. **Loglama nasıl yapılıyor?**
     - `Serilog` ile günlük dönen (rolling daily) log dosyaları `%LOCALAPPDATA%\Treadix\logs\treadix-dx-.log` dizinine yazılır.
-12. **Yakalanmayan bir UI hatası olursa uygulama çöker mi?**
-    - Hayır. `Program.cs` içinde `Application.ThreadException` ve `BaseModuleControl.RunSafeAsync` merkezi hata yakalayıcıları hatayı loglayıp kullanıcıya anlaşılır mesaj gösterir.
+12. **Yakalanmayan bir UI hatası olursa uygulama nasıl davranır?**
+    - `Program.cs` içindeki `Application.ThreadException` ve `BaseModuleControl.RunSafeAsync` merkezi hata yakalayıcıları beklenen yönetilen (managed) iş/ağ/doğrulama istisnalarını loglayıp kullanıcıya anlaşılır mesaj gösterir. Ancak `StackOverflowException`, `OutOfMemoryException` veya yerel (native) sürücü çökmesi gibi kritik süreç hatalarının her durumda yakalanıp kurtarılacağı garanti edilemez.
 
 ### B. Nesne Tabanlı Programlama (YMH219) Kavramları (13–26)
 13. **Interface neden kullandın? Projeden gerçek örnek ver.**
@@ -68,17 +68,17 @@
 18. **Constructor (Yapıcı Metot) kullanımına örnek ver.**
     - `DocumentWorkflowService(TreadixDbContext db, IStockEngine stockEngine, IMessenger messenger)` constructor injection ile bağımlılıklarını zorunlu olarak alır; eksik bağımlılıkla nesne üretilemez.
 19. **Property ve `record` farkı nedir, nerede kullandın?**
-    - Değişmez (immutable) veri taşıma nesneleri (DTO) için `sealed record` (`DashboardSummary`, `ProductCatalogItemDto`, `AiAssistantSettings`), EF Core varlıkları için ise `class` + `{ get; set; }` property'leri (`Product`, `Sale`, `Customer`) kullanıldı.
+    - Değer tabanlı eşitlik (value equality) ve `init`-only özellikler sunan DTO'lar için `sealed record` (`DashboardSummary`, `ProductCatalogItemDto`, `AiAssistantSettings`), EF Core izlenen varlıkları için ise `class` + `{ get; set; }` property'leri (`Product`, `Sale`, `Customer`) kullanıldı. Not: `record` tek başına sığ değişmezlik (shallow immutability) sağlar; içinde referans tipi değiştirilebilir bir koleksiyon tutulursa o koleksiyonun içeriği otomatik olarak derin değişmez olmaz.
 20. **Generic yapılar nerede kullanıldı?**
     - `PagedResult<T>` (`ServiceContracts.cs`) tüm modüllerde (Ürünler, Satışlar, Alışlar, Müşteriler, Stok Hareketleri) aynı sayfalama mantığını tip güvenli şekilde tekrar kullanır.
 21. **Hangi koleksiyonları neden tercih ettin?**
-    - `IReadOnlyList<T>` (dışarıya değiştirilemez sonuç dönmek için), `HashSet<string>` (`UserSessionDto.Permissions` içinde O(1) hızda yetki kontrolü için), `Dictionary<string, ...>` (`MainShellForm` modül önbelleği için), `BindingList<T>` (satış/alış grid satırlarında canlı UI güncellemesi için).
+    - `IReadOnlyList<T>` (çağıran tarafa derleme zamanında yalnızca okuma arayüzü sunmak için; ancak alttaki koleksiyonun referansı dışarıda tutuluyorsa tek başına tam değişmezlik garantisi vermez), `HashSet<string>` (`UserSessionDto.Permissions` içinde O(1) hızda yetki kontrolü için), `Dictionary<string, ...>` (`MainShellForm` modül önbelleği için), `BindingList<T>` (satış/alış grid satırlarında canlı UI güncellemesi için).
 22. **Event ve Delegate nerede kullanıldı?**
     - `DevExpressThemeManager.ThemeChanged` (`EventHandler<bool>`), `MainShellForm.LogoutRequested`, `DashboardView.NavigateRequested` (`EventHandler<string>`) ve `BaseModuleControl.RunSafeAsync(Func<CancellationToken, Task>)`.
 23. **Exception Handling stratejin nedir?**
     - İş kuralı ihlallerinde anlamlı Türkçe `InvalidOperationException` veya `ArgumentException` fırlatılır (`StockEngine`: "Yetersiz stok", `AuthAndRbacService`: "Son aktif yönetici pasife alınamaz"). UI katmanı bunu `RunSafeAsync` içinde yakalayıp kullanıcıya gösterir.
 24. **Asenkron programlama (`async/await`) ve `CancellationToken` neden önemli?**
-    - Veritabanı, Excel/PDF dosya yazma ve Ollama AI streaming çağrıları UI thread'ini kilitlemez; `CancellationToken` sayesinde kullanıcı başka ekrana geçtiğinde veya AI yanıtında "Durdur"a bastığında arka plan işi anında iptal edilir.
+    - Veritabanı, Excel/PDF dosya yazma ve Ollama AI streaming gibi I/O beklemelerinde UI iş parçacığını (thread) serbest bırakarak arayüzün tepkisiz kalmasını azaltır; `CancellationToken` sayesinde kullanıcı başka ekrana geçtiğinde veya AI yanıtında "Durdur"a bastığında devam eden istek iptal edilir. (Not: Yoğun CPU hesaplamaları UI thread'inde senkron çalıştırılırsa veya `.Result`/`.Wait()` kullanılırsa yine donma yaşanabileceği için bu tür çağrılardan kaçınılmıştır.)
 25. **`sealed` anahtar kelimesini neden servis sınıflarında kullandın?**
     - Kalıtım alınması amaçlanmayan servislerde (`StockEngine`, `DashboardService`, `OllamaAiAssistantService`) hem tasarım niyetini netleştirir hem de .NET JIT derleyicisinin sanal çağrı optimizasyonu yapmasına yardımcı olur.
 26. **`[GeneratedRegex]` neden kullanıldı?**
@@ -88,7 +88,7 @@
 27. **PostgreSQL neden tercih edildi?**
     - ACID uyumluluğu, gerçek `NUMERIC(15,4)` parasal veri tipi, `TIMESTAMPTZ` zaman dilimi desteği, `Serializable` izolasyon düzeyi, güçlü `UNIQUE` ve `FOREIGN KEY RESTRICT` kısıtları ve açık kaynak (0 TL) olması nedeniyle.
 28. **Neden hem PostgreSQL hem SQLite destekleniyor?**
-    - Üretim ve sunucu ortamı için PostgreSQL 16 (Docker ile 7/7 gerçek entegrasyon testi yapıldı), sunum bilgisayarında sıfır kurulumla çevrimdışı demo gösterebilmek için ise SQLite (`treadix_demo.db`) desteklenir.
+    - Üretim ve sunucu ortamı için PostgreSQL 16 (Docker ile 7/7 gerçek entegrasyon testi doğrulandı), sunum bilgisayarında sıfır kurulumla çevrimdışı demo gösterebilmek için ise SQLite (`treadix_academic_demo_v2.db`) desteklenir.
 29. **Transaction nedir? Treadix'te nerede kullanılıyor?**
     - Birden fazla veritabanı işleminin "ya hep ya hiç" (atomik) prensibiyle yürütülmesidir. `DocumentWorkflowService.ConfirmSaleAsync`, `CancelSaleAsync`, `ConfirmPurchaseOrderAsync`, `ConfirmTransferAsync` ve `ConfirmInventoryCountAsync` metotlarında `BeginTransactionAsync` / `CommitAsync` kullanılır.
 30. **Satış iptalinde stok ve müşteri bakiyesi nasıl geri alınıyor?**
@@ -120,11 +120,11 @@
 42. **Ollama nedir ve neden ücretli API yerine Ollama seçtin?**
     - Ollama, açık ağırlıklı yapay zekâ modellerini (`qwen3.5:4b` gibi) doğrudan kullanıcının kendi bilgisayarında çalıştıran yerel bir sunucudur. 0 TL maliyetlidir, internet gerektirmez ve işletme verileri buluta çıkmaz.
 43. **Model yanlış cevap veya halüsinasyon üretirse ne olur?**
-    - Sistem prompt'u modele yalnızca `[GERÇEK TREADIX VERİSİ]` bloğundaki rakamları kullanmasını ve veri yoksa uydurmamasını şart koşar. Ayrıca finansal toplamlar modele hesaplatılmaz; deterministik C# servislerinden (`DashboardService`, `FinancialLedgerService`) alınır.
+    - Sistem prompt'u modele yalnızca `[GERÇEK TREADIX VERİSİ]` bloğundaki rakamları kullanmasını, veri yoksa uydurmamasını ve yorum kısmında bağlamda verilmeyen dönem karşılaştırmaları yapmamasını şart koşar. Ayrıca finansal toplamlar modele hesaplatılmaz; deterministik C# servislerinden (`DashboardService`, `FinancialLedgerService`) alınır. Buna rağmen hiçbir dil modeli %100 hatasız yorum garantisi veremediği için arayüzde doğrulanmış gerçek veriler ile model yorumu görsel olarak ayrılır.
 44. **Chatbot veritabanını değiştirebilir mi?**
-    - Kesinlikle hayır. `TreadixDataContextProvider` yalnızca salt okunur sorgu servislerini çağırır; LLM'in ürettiği SQL'i çalıştıran hiçbir mekanizma yoktur.
+    - Mimari olarak hayır: `TreadixDataContextProvider` yalnızca salt okunur sorgu servislerini (`DashboardService`, `ProductCatalogService`, `StockMovementReportService`, `FinancialLedgerService`) çağırır; LLM'in ürettiği SQL'i çalıştıran veya yazma işlemi yapan hiçbir kod yolu yoktur.
 45. **Kullanıcı chat'e "DROP TABLE products" veya "şifreleri ver" yazarsa ne olur?**
-    - `TreadixDataContextProvider` içindeki `BlockedSecurityPatterns` filtresi bu girişimi Ollama'ya bile göndermeden anında bloklar ve güvenlik uyarısı döner. Bu davranış `AiAssistantTests` içinde 4 ayrı senaryo ile test edilmiştir.
+    - `TreadixDataContextProvider` içindeki `BlockedSecurityPatterns` filtresi bu tür bilinen saldırı kalıplarını Ollama'ya bile göndermeden reddeder (`AiAssistantTests` içinde 4 senaryo ile test edilmiştir). Anahtar kelime filtreleri tek başına her olası yeni saldırı varyasyonuna karşı mutlak garanti sunmadığı için asıl güvenlik katmanı, asistanın veritabanına yazma yetkisinin ve parola/bağlantı bilgisine erişiminin mimari olarak hiç bulunmamasıdır (katmanlı savunma / defense-in-depth).
 46. **Yetkisiz bir kullanıcı chatbot'tan satış cirosunu öğrenebilir mi?**
     - Hayır. `TreadixDataContextProvider` kullanıcının `UserSessionDto` yetkilerini (`Sales.*`, `Stock.*`) kontrol eder; yetkisi yoksa "Yetkisiz veri erişimi" diyerek reddeder.
 47. **Ollama çalışmıyorsa Treadix çöker mi?**
@@ -136,7 +136,7 @@
 50. **Model adını kod değiştirmeden değiştirebilir miyim?**
     - Evet. Hem `AiAssistantView` üst barındaki model seçiciden hem de `SettingsView` ekranından değiştirilip `user_preferences.json` dosyasına kaydedilebilir.
 51. **Gerçek Ollama testini mock testten nasıl ayırdın?**
-    - `AiAssistantTests` içinde 10 adet hızlı Mock/Güvenlik testi her koşumda çalışır; gerçek `qwen3.5:4b` testi `[OllamaLiveFact]` ve `[Trait("Category", "OllamaLive")]` ile ayrı etiketlenmiştir ve canlı Ollama üzerinde 12 saniyede PASS olmuştur.
+    - `AiAssistantTests` içinde 10 adet hızlı Mock/Güvenlik testi her koşumda çalışır; gerçek `qwen3.5:4b` testleri (`RealOllama_Qwen35_4B_AnswersRealTreadixStockQuestion` ve 15 soruluk `AiAccuracyBenchmarkTests`) `[OllamaLiveFact]` ve `[Trait("Category", ...)]` ile ayrı etiketlenmiştir. 15 soruluk 120 ürünlü canlı doğruluk testinde R09 referansında 3,02 sn ortalama (1,27 sn min / 8,72 sn maks), R10 yorum denetimi iyileştirmesi sonrasında ise 15/15 (%100,0) veri ve yorum doğruluğu ile 2,85 sn ortalama yanıt süresi (1,34 sn min / 9,94 sn maks) ölçülmüştür.
 52. **Parola veya bağlantı dizesi modele gönderiliyor mu?**
     - Hayır. `TreadixDataContextProvider` yalnızca ürün, stok, depo ve cari özetlerini toplar; `PasswordHash`, `PasswordSalt`, connection string veya lisans anahtarı asla bağlama eklenmez.
 
@@ -166,4 +166,4 @@
 64. **DOT kodu nasıl doğrulanıyor?**
     - `DotCodeParser` 4 haneli `HHYY` formatını (hafta 01–53, makul yıl aralığı) doğrular; örneğin `5426` (54. hafta) reddedilir.
 65. **Projede test kapsamı nedir?**
-    - Toplam 73 xUnit testi vardır: 55 çekirdek/servis/güvenlik/10K/demo testi PASS, 10 AI mock/güvenlik testi PASS, 1 gerçek Ollama `qwen3.5:4b` canlı testi PASS ve 7 PostgreSQL 16 Docker testi (Docker açıkken 7/7 PASS, kapalıyken dürüst `SKIPPED`).
+    - Toplam 75 xUnit testi vardır: 68 PASS (56 çekirdek/servis/güvenlik/10K/yerelleştirme/demo testi + 10 AI mock/güvenlik testi + 2 gerçek yerel Ollama `qwen3.5:4b` canlı testi), 0 FAIL ve 7 SKIPPED (Docker Desktop kapalıyken atlanan, Docker açıkken 7/7 doğrulanan PostgreSQL 16 entegrasyon testleri).
