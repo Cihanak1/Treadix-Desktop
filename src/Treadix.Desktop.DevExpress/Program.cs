@@ -203,6 +203,7 @@ internal static class Program
     {
         Directory.CreateDirectory(outputDir);
         var themeManager = provider.GetRequiredService<DevExpressThemeManager>();
+        provider.GetRequiredService<UiNotificationService>().SuppressModalDialogs = true;
 
         using (var scope = provider.CreateScope())
         {

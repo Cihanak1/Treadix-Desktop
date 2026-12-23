@@ -318,9 +318,11 @@ public sealed class DashboardView : BaseModuleControl
         {
             _chartDistribution.Titles.Add(new ChartTitle { Text = "Marka Bazlı Satış Dağılımı (Son 30 Gün)", Font = new Font("Segoe UI", 10f, FontStyle.Bold) });
             var sBrand = new Series("Marka Satış (₺)", ViewType.Doughnut);
-            foreach (var b in _lastExt.BrandSales)
+            foreach (var b in _lastExt.BrandSales.Take(6))
                 sBrand.Points.Add(new SeriesPoint(b.BrandName, (double)b.Revenue));
-            sBrand.Label.TextPattern = "{A}: {VP:P0}";
+            sBrand.Label.TextPattern = "{VP:P0}";
+            sBrand.Label.ResolveOverlappingMode = ResolveOverlappingMode.Default;
+            sBrand.LegendTextPattern = "{A}: {VP:P0}";
             _chartDistribution.Series.Add(sBrand);
         }
         else if (_lastExt.WarehouseStocks.Count > 0)

@@ -122,14 +122,24 @@ public sealed class MainShellForm : FluentDesignForm
         brandPanel.Controls.Add(picLogo);
         brandPanel.Controls.Add(lblBrand);
 
-        // Top Action Bar
+        // Top Action Bar (2-column TableLayoutPanel: Col 0 fills title/subtitle, Col 1 autosizes right actions)
         _topBar = new PanelControl
         {
             Dock = DockStyle.Top,
-            Height = 56,
+            Height = 64,
             BorderStyle = BorderStyles.NoBorder,
-            Padding = new Padding(16, 8, 16, 8)
+            Padding = new Padding(16, 6, 16, 6)
         };
+
+        var topGrid = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 1,
+            BackColor = Color.Transparent
+        };
+        topGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        topGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
         var titleStack = new Panel
         {
@@ -156,11 +166,11 @@ public sealed class MainShellForm : FluentDesignForm
 
         var rightActions = new FlowLayoutPanel
         {
-            Dock = DockStyle.Right,
+            Dock = DockStyle.Fill,
             AutoSize = true,
             WrapContents = false,
             FlowDirection = FlowDirection.LeftToRight,
-            Padding = new Padding(0, 6, 0, 0),
+            Padding = new Padding(0, 10, 0, 0),
             BackColor = Color.Transparent
         };
 
@@ -228,8 +238,9 @@ public sealed class MainShellForm : FluentDesignForm
         rightActions.Controls.Add(_btnNotifications);
         rightActions.Controls.Add(_btnUserProfile);
 
-        _topBar.Controls.Add(rightActions);
-        _topBar.Controls.Add(titleStack);
+        topGrid.Controls.Add(titleStack, 0, 0);
+        topGrid.Controls.Add(rightActions, 1, 0);
+        _topBar.Controls.Add(topGrid);
 
         // Navigation Frame (Main Content Host)
         _navigationFrame = new NavigationFrame

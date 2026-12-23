@@ -8,6 +8,7 @@ public sealed class UiNotificationService
     private readonly AlertControl _alertControl = new();
     private Form? _ownerForm;
 
+    public bool SuppressModalDialogs { get; set; }
     public List<(DateTime Time, string Title, string Message, string Level)> History { get; } = [];
 
     public void AttachOwner(Form owner)
@@ -41,7 +42,7 @@ public sealed class UiNotificationService
     public void Error(string title, string message)
     {
         Record(title, message, "Hata");
-        if (_ownerForm is { IsDisposed: false, IsHandleCreated: true })
+        if (!SuppressModalDialogs && _ownerForm is { IsDisposed: false, IsHandleCreated: true })
             XtraMessageBox.Show(_ownerForm, message, title, MessageBoxButtons.OK, MessageBoxIcon.Error);
     }
 

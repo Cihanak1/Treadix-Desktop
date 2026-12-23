@@ -78,7 +78,8 @@ public sealed class ProductCatalogView : BaseModuleControl
         _cmbSeason.Properties.ValueMember = "Id";
         _cmbSeason.EditValueChanged += async (_, _) => { _currentPage = 1; await RefreshDataAsync(); };
 
-        _chkCriticalOnly.AutoSize = true;
+        _chkCriticalOnly.Properties.AutoWidth = true;
+        _chkCriticalOnly.Width = 148;
         _chkCriticalOnly.Margin = new Padding(8, 6, 8, 0);
         _chkCriticalOnly.CheckedChanged += async (_, _) => { _currentPage = 1; await RefreshDataAsync(); };
 

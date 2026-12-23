@@ -362,7 +362,7 @@ public sealed class AcademicDemoSeeder
             var soldAt = daysAgo == 0 ? now.AddMinutes(-rng.Next(15, 240)) : now.AddDays(-daysAgo).AddHours(-rng.Next(0, 7));
             var customer = customers[rng.Next(customers.Count)];
             var wh = warehouses[i % 3 == 0 ? 0 : rng.Next(warehouses.Count)];
-            var status = i < 12 ? DocumentStatus.Pending : (i < 22 ? DocumentStatus.Cancelled : DocumentStatus.Confirmed);
+            var status = i < 8 ? DocumentStatus.Confirmed : (i < 20 ? DocumentStatus.Pending : (i < 30 ? DocumentStatus.Cancelled : DocumentStatus.Confirmed));
             var lineCount = rng.Next(1, 4);
             var candidates = products.Skip(12).OrderBy(_ => rng.Next()).Take(lineCount).ToList();
 
