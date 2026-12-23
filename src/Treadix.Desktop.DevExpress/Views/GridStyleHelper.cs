@@ -38,6 +38,57 @@ public static class GridStyleHelper
         view.Appearance.HeaderPanel.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
         view.Appearance.Row.Font = DevExpressThemeManager.UiBodyFont;
         view.Appearance.FooterPanel.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
+        view.DataSourceChanged += (_, _) => LocalizeTurkishCaptions(view);
+    }
+
+    private static readonly Dictionary<string, string> TurkishCaptions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["BelgeNo"] = "Belge No",
+        ["Musteri"] = "Müşteri",
+        ["Tedarikci"] = "Tedarikçi",
+        ["GenelToplam"] = "Genel Toplam (₺)",
+        ["Alis"] = "Alış (₺)",
+        ["Satis"] = "Satış (₺)",
+        ["MinStok"] = "Min. Stok",
+        ["Kullanici"] = "Kullanıcı",
+        ["KullaniciAdi"] = "Kullanıcı Adı",
+        ["AdSoyad"] = "Ad Soyad",
+        ["Eposta"] = "E-posta",
+        ["DepoAdi"] = "Depo Adı",
+        ["Varsayilan"] = "Varsayılan",
+        ["KaynakDepo"] = "Kaynak Depo",
+        ["HedefDepo"] = "Hedef Depo",
+        ["ToplamAdet"] = "Toplam Adet",
+        ["ToplamFark"] = "Toplam Fark",
+        ["SistemStok"] = "Sistem Stoğu",
+        ["SayilanStok"] = "Sayılan Stok",
+        ["OnayliSatis"] = "Onaylı Satış",
+        ["ToplamSatis"] = "Toplam Satış (₺)",
+        ["TahsilEdilen"] = "Tahsil Edilen (₺)",
+        ["GuncelBakiye"] = "Güncel Bakiye (₺)",
+        ["OnayliAlis"] = "Onaylı Alış",
+        ["ToplamAlis"] = "Toplam Alış (₺)",
+        ["BirimFiyat"] = "Birim Fiyat (₺)",
+        ["BirimMaliyet"] = "Birim Maliyet (₺)",
+        ["Iskonto"] = "İskonto (%)",
+        ["Kdv"] = "KDV (%)",
+        ["SatirToplam"] = "Satır Toplamı (₺)",
+        ["SatilanAdet"] = "Satılan Adet",
+        ["Islem"] = "İşlem",
+        ["Modul"] = "Modül",
+        ["Unvan"] = "Unvan",
+        ["VergiNo"] = "Vergi / TCKN"
+    };
+
+    public static void LocalizeTurkishCaptions(GridView view)
+    {
+        foreach (global::DevExpress.XtraGrid.Columns.GridColumn col in view.Columns)
+        {
+            if (TurkishCaptions.TryGetValue(col.FieldName, out var caption))
+            {
+                col.Caption = caption;
+            }
+        }
     }
 
     public static SimpleButton CreateToolbarButton(string text, EventHandler onClick, bool primary = false, int width = 112)

@@ -32,22 +32,22 @@ public sealed class MasterDataView : BaseModuleControl
         DevExpressThemeManager themeManager)
         : base(scopeFactory, session, notifications, themeManager)
     {
-        AddTab("Markalar", _gridBrands, _viewBrands, async () => await AddBrandAsync(), async () => await DeleteBrandAsync());
-        AddTab("Mevsimler", _gridSeasons, _viewSeasons, async () => await AddSeasonAsync(), null);
-        AddTab("Desenler", _gridPatterns, _viewPatterns, async () => await AddPatternAsync(), null);
-        AddTab("Depolar", _gridWarehouses, _viewWarehouses, async () => await AddWarehouseAsync(), null);
-        AddTab("Tedarikçiler", _gridSuppliers, _viewSuppliers, async () => await AddSupplierAsync(), null);
-        AddTab("Müşteriler", _gridCustomers, _viewCustomers, async () => await AddCustomerAsync(), null);
+        AddTab("Markalar", "Yeni Marka", _gridBrands, _viewBrands, async () => await AddBrandAsync(), async () => await DeleteBrandAsync());
+        AddTab("Mevsimler", "Yeni Mevsim", _gridSeasons, _viewSeasons, async () => await AddSeasonAsync(), null);
+        AddTab("Desenler", "Yeni Desen", _gridPatterns, _viewPatterns, async () => await AddPatternAsync(), null);
+        AddTab("Depolar", "Yeni Depo", _gridWarehouses, _viewWarehouses, async () => await AddWarehouseAsync(), null);
+        AddTab("Tedarikçiler", "Yeni Tedarikçi", _gridSuppliers, _viewSuppliers, async () => await AddSupplierAsync(), null);
+        AddTab("Müşteriler", "Yeni Müşteri", _gridCustomers, _viewCustomers, async () => await AddCustomerAsync(), null);
 
         Controls.Add(_tabs);
     }
 
-    private void AddTab(string title, GridControl grid, GridView view, Func<Task> onAdd, Func<Task>? onDelete)
+    private void AddTab(string title, string addButtonText, GridControl grid, GridView view, Func<Task> onAdd, Func<Task>? onDelete)
     {
         var page = new XtraTabPage { Text = title };
         var bar = GridStyleHelper.CreateToolbarPanel(46);
         var flow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
-        flow.Controls.Add(GridStyleHelper.CreateToolbarButton($"Yeni {title.TrimEnd('r', 'a', 'e', 'l')}", async (_, _) => await onAdd(), primary: true, width: 132));
+        flow.Controls.Add(GridStyleHelper.CreateToolbarButton(addButtonText, async (_, _) => await onAdd(), primary: true, width: 132));
         if (onDelete is not null)
             flow.Controls.Add(GridStyleHelper.CreateToolbarButton("Sil", async (_, _) => await onDelete(), width: 82));
         flow.Controls.Add(GridStyleHelper.CreateToolbarButton("Yenile", async (_, _) => await RefreshDataAsync(), width: 82));
