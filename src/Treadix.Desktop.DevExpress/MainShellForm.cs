@@ -126,7 +126,7 @@ public sealed class MainShellForm : FluentDesignForm
         _topBar = new PanelControl
         {
             Dock = DockStyle.Top,
-            Height = 64,
+            Height = 70,
             BorderStyle = BorderStyles.NoBorder,
             Padding = new Padding(16, 6, 16, 6)
         };
@@ -159,7 +159,9 @@ public sealed class MainShellForm : FluentDesignForm
             Text = "Treadix Kurumsal Lastik ve Depo Yönetimi",
             Font = new Font("Segoe UI", 8.5f, FontStyle.Regular),
             Dock = DockStyle.Top,
-            AutoSizeMode = LabelAutoSizeMode.Vertical
+            Height = 20,
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Appearance = { TextOptions = { Trimming = Trimming.EllipsisCharacter, VAlignment = VertAlignment.Center } }
         };
         titleStack.Controls.Add(_lblModuleSubtitle);
         titleStack.Controls.Add(_lblModuleTitle);
@@ -421,7 +423,7 @@ public sealed class MainShellForm : FluentDesignForm
         _activeModule = entry.Control;
         _lblModuleTitle.Text = entry.Control.ModuleTitle;
         _lblModuleSubtitle.Text = entry.Control.ModuleSubtitle;
-        _lblStatusLeft.Text = $"Modül: {entry.Control.ModuleTitle}  |  Kullanıcı: {_session.FullName} ({_session.RoleName})";
+        _lblStatusLeft.Text = $"Modül: {entry.Control.ModuleTitle}  |  Kullanıcı: {_session.FullName} ({TurkishDisplayLocalizer.RoleDisplayName(_session.RoleName)})";
 
         try
         {
@@ -473,11 +475,12 @@ public sealed class MainShellForm : FluentDesignForm
 
     public void UpdateHeaderState()
     {
-        _btnUserProfile.Text = $"{_session.Username} ({_session.RoleName})";
+        var roleTr = TurkishDisplayLocalizer.RoleDisplayName(_session.RoleName);
+        _btnUserProfile.Text = $"{_session.Username} ({roleTr})";
         ApplyThemeVisuals();
         if (_activeModule is not null)
         {
-            _lblStatusLeft.Text = $"Modül: {_activeModule.ModuleTitle}  |  Kullanıcı: {_session.FullName} ({_session.RoleName})";
+            _lblStatusLeft.Text = $"Modül: {_activeModule.ModuleTitle}  |  Kullanıcı: {_session.FullName} ({roleTr})";
         }
     }
 
@@ -495,7 +498,7 @@ public sealed class MainShellForm : FluentDesignForm
 
     private void ShowUserMenu()
     {
-        var msg = $"Aktif Kullanıcı: {_session.FullName}\nKullanıcı Adı: {_session.Username}\nRol: {_session.RoleName}\n\nOturumu kapatmak istiyor musunuz?";
+        var msg = $"Aktif Kullanıcı: {_session.FullName}\nKullanıcı Adı: {_session.Username}\nRol: {TurkishDisplayLocalizer.RoleDisplayName(_session.RoleName)}\n\nOturumu kapatmak istiyor musunuz?";
         if (XtraMessageBox.Show(this, msg, "Kullanıcı Profili", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
         {
             LogoutRequested?.Invoke(this, EventArgs.Empty);

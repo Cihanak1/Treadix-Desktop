@@ -55,7 +55,7 @@ public sealed class InventoryCountView : BaseModuleControl
                 Depo = c.WarehouseName,
                 Kalem = c.ItemCount,
                 ToplamFark = c.TotalDifference,
-                Durum = c.Status.ToString(),
+                Durum = TurkishDisplayLocalizer.DocumentStatusText(c.Status),
                 Tarih = c.CountedAt.ToLocalTime().DateTime,
                 Not = c.Note ?? "-"
             }).ToList();
@@ -183,6 +183,7 @@ public sealed class InventoryCountView : BaseModuleControl
 
     private sealed class CountEntryRow
     {
+        [System.ComponentModel.Browsable(false)]
         public long ProductId { get; set; }
         public string SKU { get; set; } = string.Empty;
         public string Ebat { get; set; } = string.Empty;

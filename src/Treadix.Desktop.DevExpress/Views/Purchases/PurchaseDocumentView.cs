@@ -65,7 +65,7 @@ public sealed class PurchaseDocumentView : BaseModuleControl
                 Depo = p.WarehouseName,
                 Kalem = p.ItemCount,
                 GenelToplam = p.GrandTotal,
-                Durum = p.Status.ToString(),
+                Durum = TurkishDisplayLocalizer.DocumentStatusText(p.Status),
                 Tarih = p.OrderedAt.ToLocalTime().DateTime,
                 Not = p.Note ?? "-"
             }).ToList();

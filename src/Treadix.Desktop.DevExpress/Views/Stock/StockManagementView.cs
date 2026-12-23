@@ -137,7 +137,7 @@ public sealed class StockManagementView : BaseModuleControl
                 Tarih = m.MovedAt.ToLocalTime().DateTime,
                 Depo = m.WarehouseName,
                 SKU = m.ProductCode,
-                Hareket = m.MovementType.ToString(),
+                Hareket = TurkishDisplayLocalizer.MovementTypeText(m.MovementType),
                 Miktar = m.Quantity,
                 Kullanici = m.Username,
                 Not = m.Note ?? "-"

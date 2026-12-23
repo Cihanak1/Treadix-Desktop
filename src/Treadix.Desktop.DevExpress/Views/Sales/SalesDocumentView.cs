@@ -40,9 +40,9 @@ public sealed class SalesDocumentView : BaseModuleControl
         left.Controls.Add(GridStyleHelper.CreateToolbarButton("Taslağı Sil", async (_, _) => await DeleteSelectedAsync(), width: 96));
         left.Controls.Add(GridStyleHelper.CreateToolbarButton("PDF Belge", async (_, _) => await ExportSelectedPdfAsync(), width: 104));
 
-        _cmbStatus.Width = 140;
+        _cmbStatus.Width = 148;
         _cmbStatus.Properties.TextEditStyle = global::DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
-        _cmbStatus.Properties.Items.AddRange(new object[] { "Tüm Durumlar", "Pending", "Confirmed", "Cancelled" });
+        _cmbStatus.Properties.Items.AddRange(new object[] { "Tüm Durumlar", "Bekliyor", "Onaylandı", "İptal Edildi" });
         _cmbStatus.SelectedIndex = 0;
         _cmbStatus.SelectedIndexChanged += async (_, _) => await RefreshDataAsync();
 
@@ -80,7 +80,7 @@ public sealed class SalesDocumentView : BaseModuleControl
             using var scope = ScopeFactory.CreateScope();
             var crud = scope.ServiceProvider.GetRequiredService<DocumentQueryAndCrudService>();
 
-            DocumentStatus? status = Enum.TryParse<DocumentStatus>(_cmbStatus.Text, out var parsed) ? parsed : null;
+            DocumentStatus? status = TurkishDisplayLocalizer.ParseDocumentStatusFilter(_cmbStatus.Text);
             var result = await crud.FilterSalesAsync(new DocumentFilterRequest(Status: status, PageSize: 200), token);
 
             _grid.DataSource = result.Items.Select(s => new
@@ -91,7 +91,7 @@ public sealed class SalesDocumentView : BaseModuleControl
                 Depo = s.WarehouseName,
                 Kalem = s.ItemCount,
                 GenelToplam = s.GrandTotal,
-                Durum = s.Status.ToString(),
+                Durum = TurkishDisplayLocalizer.DocumentStatusText(s.Status),
                 Tarih = s.SoldAt.ToLocalTime().DateTime,
                 Not = s.Note ?? "-"
             }).ToList();
@@ -143,9 +143,9 @@ public sealed class SalesDocumentView : BaseModuleControl
     {
         if (e.Column.FieldName != "Durum") return;
         var val = e.CellValue?.ToString();
-        if (val == nameof(DocumentStatus.Confirmed)) e.Appearance.ForeColor = ThemeManager.StatusSuccess;
-        else if (val == nameof(DocumentStatus.Pending)) e.Appearance.ForeColor = ThemeManager.StatusWarning;
-        else if (val == nameof(DocumentStatus.Cancelled)) e.Appearance.ForeColor = ThemeManager.StatusDanger;
+        if (val == "Onaylandı") e.Appearance.ForeColor = ThemeManager.StatusSuccess;
+        else if (val == "Bekliyor") e.Appearance.ForeColor = ThemeManager.StatusWarning;
+        else if (val == "İptal Edildi") e.Appearance.ForeColor = ThemeManager.StatusDanger;
     }
 
     public override void OnNewRequested()

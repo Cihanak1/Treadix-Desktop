@@ -118,8 +118,8 @@ public sealed class AdminCenterView : BaseModuleControl
                 KullaniciAdi = u.Username,
                 AdSoyad = u.FullName,
                 Eposta = u.Email,
-                Rol = u.Role?.Name ?? "-",
-                Aktif = u.Active
+                Rol = TurkishDisplayLocalizer.RoleDisplayName(u.Role?.Name),
+                Aktif = u.Active ? "Aktif" : "Pasif"
             }).ToList();
             if (_viewUsers.Columns["Id"] is { } idc) idc.Visible = false;
 
@@ -257,7 +257,7 @@ public sealed class AdminCenterView : BaseModuleControl
     {
         if (!Session.HasPermission("Admin.*") || _viewUsers.FocusedRowHandle < 0) return;
         var userId = (long)_viewUsers.GetRowCellValue(_viewUsers.FocusedRowHandle, "Id");
-        var isActive = (bool)_viewUsers.GetRowCellValue(_viewUsers.FocusedRowHandle, "Aktif");
+        var isActive = string.Equals(_viewUsers.GetRowCellValue(_viewUsers.FocusedRowHandle, "Aktif")?.ToString(), "Aktif", StringComparison.OrdinalIgnoreCase);
 
         await RunSafeAsync(async ct =>
         {

@@ -84,7 +84,7 @@ public sealed class WarehouseAndTransferView : BaseModuleControl
                 HedefDepo = t.DestinationWarehouseName,
                 Kalem = t.ItemCount,
                 ToplamAdet = t.TotalQuantity,
-                Durum = t.Status.ToString(),
+                Durum = TurkishDisplayLocalizer.DocumentStatusText(t.Status),
                 Tarih = t.TransferredAt.ToLocalTime().DateTime,
                 Not = t.Note ?? "-"
             }).ToList();
