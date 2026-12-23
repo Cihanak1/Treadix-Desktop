@@ -145,5 +145,8 @@ internal static class Program
         services.AddTransient<Views.Warehouse.WarehouseAndTransferView>();
         services.AddTransient<Views.Warehouse.InventoryCountView>();
         services.AddTransient<Views.MasterData.MasterDataView>();
+        services.AddTransient<Views.Sales.SalesDocumentView>();
+        services.AddTransient<Views.Purchases.PurchaseDocumentView>();
+        services.AddTransient<Views.Finance.FinancialLedgerView>();
     }
 }

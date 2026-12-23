@@ -320,9 +320,9 @@ public sealed class MainShellForm : FluentDesignForm
         _moduleFactories["stock"] = sp => sp.GetRequiredService<Views.Stock.StockManagementView>();
         _moduleFactories["warehouses"] = sp => sp.GetRequiredService<Views.Warehouse.WarehouseAndTransferView>();
         _moduleFactories["inventory"] = sp => sp.GetRequiredService<Views.Warehouse.InventoryCountView>();
-        AddDefault("sales", "Satış İşlemleri");
-        AddDefault("purchases", "Alış İşlemleri");
-        AddDefault("finance", "Cari Hesap ve Finans");
+        _moduleFactories["sales"] = sp => sp.GetRequiredService<Views.Sales.SalesDocumentView>();
+        _moduleFactories["purchases"] = sp => sp.GetRequiredService<Views.Purchases.PurchaseDocumentView>();
+        _moduleFactories["finance"] = sp => sp.GetRequiredService<Views.Finance.FinancialLedgerView>();
         _moduleFactories["masterdata"] = sp => sp.GetRequiredService<Views.MasterData.MasterDataView>();
         AddDefault("ai", "Treadix AI Asistan");
         AddDefault("hardware", "Barkod ve Etiket");
