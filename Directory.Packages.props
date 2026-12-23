@@ -43,6 +43,11 @@
     <PackageVersion Include="ZXing.Net" Version="0.16.10" />
     <PackageVersion Include="System.IO.Ports" Version="10.0.0" />
 
+    <!-- DevExpress WinForms 26.2.3 (Yerel Kurulum) -->
+    <PackageVersion Include="DevExpress.Win" Version="26.2.3" />
+    <PackageVersion Include="DevExpress.Win.BonusSkins" Version="26.2.3" />
+    <PackageVersion Include="DevExpress.Win.Charts" Version="26.2.3" />
+
     <!-- Testing -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.13.0" />
     <PackageVersion Include="xunit" Version="2.9.3" />
