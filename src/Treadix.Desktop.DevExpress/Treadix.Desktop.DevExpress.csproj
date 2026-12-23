@@ -27,6 +27,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Treadix.AI\Treadix.AI.csproj" />
     <ProjectReference Include="..\Treadix.Domain\Treadix.Domain.csproj" />
     <ProjectReference Include="..\Treadix.Application\Treadix.Application.csproj" />
     <ProjectReference Include="..\Treadix.Infrastructure\Treadix.Infrastructure.csproj" />

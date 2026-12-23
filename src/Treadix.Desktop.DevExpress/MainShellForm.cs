@@ -312,9 +312,6 @@ public sealed class MainShellForm : FluentDesignForm
 
     private void RegisterDefaultModuleFactories()
     {
-        void AddDefault(string key, string title) =>
-            _moduleFactories[key] = _ => new PlaceholderModuleControl(title, _scopeFactory, _session, _notifications, _themeManager);
-
         _moduleFactories["dashboard"] = sp =>
         {
             var dv = sp.GetRequiredService<Views.Dashboard.DashboardView>();
@@ -329,7 +326,7 @@ public sealed class MainShellForm : FluentDesignForm
         _moduleFactories["purchases"] = sp => sp.GetRequiredService<Views.Purchases.PurchaseDocumentView>();
         _moduleFactories["finance"] = sp => sp.GetRequiredService<Views.Finance.FinancialLedgerView>();
         _moduleFactories["masterdata"] = sp => sp.GetRequiredService<Views.MasterData.MasterDataView>();
-        AddDefault("ai", "Treadix AI Asistan");
+        _moduleFactories["ai"] = sp => sp.GetRequiredService<Views.Ai.AiAssistantView>();
         _moduleFactories["hardware"] = sp => sp.GetRequiredService<Views.Hardware.HardwareAndLabelView>();
         _moduleFactories["admin"] = sp => sp.GetRequiredService<Views.Admin.AdminCenterView>();
         _moduleFactories["settings"] = sp => sp.GetRequiredService<Views.Settings.SettingsView>();

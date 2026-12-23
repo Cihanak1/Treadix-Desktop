@@ -1,3 +1,4 @@
+using System.Net.Http;
 using CommunityToolkit.Mvvm.Messaging;
 using DevExpress.UserSkins;
 using DevExpress.XtraEditors;
@@ -6,6 +7,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Serilog;
+using Treadix.AI.Contracts;
+using Treadix.AI.Services;
 using Treadix.Backup;
 using Treadix.Desktop.DevExpress.Services;
 using Treadix.Hardware.Barcodes;
@@ -143,6 +146,8 @@ internal static class Program
         services.AddSingleton<PdfDocumentGenerator>();
         services.AddSingleton<TabularExportImportService>();
         services.AddSingleton<BackupArchiveService>();
+        services.AddSingleton<ChatHistoryRepository>();
+        services.AddSingleton<HttpClient>();
 
         // Scoped Core Services
         services.AddScoped<DatabaseBootstrapper>();
@@ -157,6 +162,8 @@ internal static class Program
         services.AddScoped<ProductCatalogService>();
         services.AddScoped<AuthAndRbacService>();
         services.AddScoped<ProductBulkImportService>();
+        services.AddScoped<ITreadixDataContextProvider, TreadixDataContextProvider>();
+        services.AddScoped<IAiAssistantService, OllamaAiAssistantService>();
 
         // Forms & Module Views
         services.AddTransient<MainShellForm>();
@@ -173,5 +180,6 @@ internal static class Program
         services.AddTransient<Views.Admin.AdminCenterView>();
         services.AddTransient<Views.Hardware.HardwareAndLabelView>();
         services.AddTransient<Views.Settings.SettingsView>();
+        services.AddTransient<Views.Ai.AiAssistantView>();
     }
 }
