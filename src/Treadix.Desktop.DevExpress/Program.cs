@@ -65,19 +65,39 @@ internal static class Program
                 bootstrapper.InitializeAsync(seedDemoData: preferences.Current.DemoMode).GetAwaiter().GetResult();
             }
 
-            // Varsayılan demo oturumu (Milestone 10'da LoginForm eklendiğinde giriş ekranından geçecek)
-            using (var scope = provider.CreateScope())
-            {
-                var auth = scope.ServiceProvider.GetRequiredService<AuthAndRbacService>();
-                var login = auth.LoginAsync("admin", "admin").GetAwaiter().GetResult();
-                if (login.Success && login.Session is not null)
-                {
-                    provider.GetRequiredService<AppSessionContext>().SetSession(login.Session);
-                }
-            }
+            var autoLogin = args.Any(a => a.Equals("--autologin", StringComparison.OrdinalIgnoreCase));
 
-            var mainForm = provider.GetRequiredService<MainShellForm>();
-            WinFormsApp.Run(mainForm);
+            while (true)
+            {
+                if (autoLogin)
+                {
+                    using var scope = provider.CreateScope();
+                    var auth = scope.ServiceProvider.GetRequiredService<AuthAndRbacService>();
+                    var login = auth.LoginAsync("admin", "admin").GetAwaiter().GetResult();
+                    if (login.Success && login.Session is not null)
+                        provider.GetRequiredService<AppSessionContext>().SetSession(login.Session);
+                    autoLogin = false;
+                }
+                else
+                {
+                    using var loginForm = provider.GetRequiredService<Views.Auth.LoginForm>();
+                    if (loginForm.ShowDialog() != DialogResult.OK || loginForm.AuthenticatedSession is null)
+                        break;
+                    provider.GetRequiredService<AppSessionContext>().SetSession(loginForm.AuthenticatedSession);
+                }
+
+                var logoutRequested = false;
+                using var mainForm = provider.GetRequiredService<MainShellForm>();
+                mainForm.LogoutRequested += (_, _) =>
+                {
+                    logoutRequested = true;
+                    mainForm.Close();
+                };
+                WinFormsApp.Run(mainForm);
+
+                if (!logoutRequested)
+                    break;
+            }
         }
         finally
         {
@@ -149,5 +169,9 @@ internal static class Program
         services.AddTransient<Views.Sales.SalesDocumentView>();
         services.AddTransient<Views.Purchases.PurchaseDocumentView>();
         services.AddTransient<Views.Finance.FinancialLedgerView>();
+        services.AddTransient<Views.Auth.LoginForm>();
+        services.AddTransient<Views.Admin.AdminCenterView>();
+        services.AddTransient<Views.Hardware.HardwareAndLabelView>();
+        services.AddTransient<Views.Settings.SettingsView>();
     }
 }
