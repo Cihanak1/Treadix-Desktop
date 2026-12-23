@@ -1,0 +1,144 @@
+using CommunityToolkit.Mvvm.Messaging;
+using DevExpress.UserSkins;
+using DevExpress.XtraEditors;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Serilog;
+using Treadix.Backup;
+using Treadix.Desktop.DevExpress.Services;
+using Treadix.Hardware.Barcodes;
+using Treadix.Hardware.Printing;
+using Treadix.Infrastructure.Configuration;
+using Treadix.Infrastructure.Database;
+using Treadix.Infrastructure.Services;
+using Treadix.Reporting.Import;
+using Treadix.Reporting.Pdf;
+using Treadix.Reporting.Tabular;
+using Treadix.Security;
+using Treadix.Security.Licensing;
+
+namespace Treadix.Desktop.DevExpress;
+
+internal static class Program
+{
+    [STAThread]
+    private static void Main(string[] args)
+    {
+        ApplicationConfiguration.Initialize();
+        BonusSkins.Register();
+        WindowsFormsSettings.SetDPIAware();
+        WindowsFormsSettings.DefaultFont = DevExpressThemeManager.UiBodyFont;
+
+        Log.Logger = new LoggerConfiguration()
+            .MinimumLevel.Information()
+            .WriteTo.File(Path.Combine(AppPaths.LogsDirectory, "treadix-dx-.log"), rollingInterval: RollingInterval.Day)
+            .CreateLogger();
+
+        WinFormsApp.ThreadException += (_, e) =>
+        {
+            Log.Error(e.Exception, "Yakalanmamış UI istisnası.");
+            XtraMessageBox.Show($"Beklenmeyen bir hata oluştu:\n{e.Exception.Message}", "Treadix", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        };
+
+        try
+        {
+            var config = new ConfigurationBuilder()
+                .SetBasePath(AppContext.BaseDirectory)
+                .AddJsonFile("appsettings.json", optional: true, reloadOnChange: false)
+                .Build();
+
+            var preferences = new UserPreferencesStore();
+            var services = new ServiceCollection();
+            ConfigureServices(services, config, preferences);
+
+            using var provider = services.BuildServiceProvider();
+
+            var themeManager = provider.GetRequiredService<DevExpressThemeManager>();
+            themeManager.ApplySavedTheme();
+
+            // Veritabanı başlangıç kontrolü ve akademik demo verisi
+            using (var scope = provider.CreateScope())
+            {
+                var bootstrapper = scope.ServiceProvider.GetRequiredService<DatabaseBootstrapper>();
+                bootstrapper.InitializeAsync(seedDemoData: preferences.Current.DemoMode).GetAwaiter().GetResult();
+            }
+
+            // Varsayılan demo oturumu (Milestone 10'da LoginForm eklendiğinde giriş ekranından geçecek)
+            using (var scope = provider.CreateScope())
+            {
+                var auth = scope.ServiceProvider.GetRequiredService<AuthAndRbacService>();
+                var login = auth.LoginAsync("admin", "admin").GetAwaiter().GetResult();
+                if (login.Success && login.Session is not null)
+                {
+                    provider.GetRequiredService<AppSessionContext>().SetSession(login.Session);
+                }
+            }
+
+            var mainForm = provider.GetRequiredService<MainShellForm>();
+            WinFormsApp.Run(mainForm);
+        }
+        finally
+        {
+            Log.CloseAndFlush();
+        }
+    }
+
+    private static void ConfigureServices(IServiceCollection services, IConfiguration config, UserPreferencesStore preferences)
+    {
+        services.AddSingleton(config);
+        services.AddSingleton(preferences);
+        services.AddLogging(b => b.ClearProviders().AddSerilog(Log.Logger, dispose: false));
+        services.AddSingleton<IMessenger>(WeakReferenceMessenger.Default);
+
+        services.AddDbContext<TreadixDbContext>(opt =>
+        {
+            var demoMode = preferences.Current.DemoMode;
+            var providerName = preferences.Current.DatabaseProvider;
+            var pgUrl = !string.IsNullOrWhiteSpace(preferences.Current.DatabaseUrl)
+                ? preferences.Current.DatabaseUrl
+                : config["database:url"];
+
+            if (!demoMode && string.Equals(providerName, "postgresql", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(pgUrl))
+            {
+                opt.UseNpgsql(pgUrl);
+            }
+            else
+            {
+                opt.UseSqlite($"Data Source={AppPaths.DemoDatabasePath}");
+            }
+        });
+
+        // Core Singletons
+        services.AddSingleton<DevExpressThemeManager>();
+        services.AddSingleton<AppSessionContext>();
+        services.AddSingleton<UiNotificationService>();
+        services.AddSingleton<IPasswordHasher, PasswordHasher>();
+        services.AddSingleton<RsaTokenVerifier>();
+        services.AddSingleton<IMachineFingerprintProvider, MachineFingerprintProvider>();
+        services.AddSingleton<IRawPrinter, Win32RawPrinter>();
+        services.AddSingleton<BarcodeHardwareService>();
+        services.AddSingleton<LabelDesignerEngine>();
+        services.AddSingleton<PdfDocumentGenerator>();
+        services.AddSingleton<TabularExportImportService>();
+        services.AddSingleton<BackupArchiveService>();
+
+        // Scoped Core Services
+        services.AddScoped<DatabaseBootstrapper>();
+        services.AddScoped<StockEngine>();
+        services.AddScoped<IStockEngine>(sp => sp.GetRequiredService<StockEngine>());
+        services.AddScoped<DocumentWorkflowService>();
+        services.AddScoped<DocumentQueryAndCrudService>();
+        services.AddScoped<StockMovementReportService>();
+        services.AddScoped<FinancialLedgerService>();
+        services.AddScoped<DashboardService>();
+        services.AddScoped<MasterDataService>();
+        services.AddScoped<ProductCatalogService>();
+        services.AddScoped<AuthAndRbacService>();
+        services.AddScoped<ProductBulkImportService>();
+
+        // Forms
+        services.AddTransient<MainShellForm>();
+    }
+}
