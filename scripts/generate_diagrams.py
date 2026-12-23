@@ -472,7 +472,9 @@ def make_architecture_diagram():
     arrow(ax, 3.6, 6.0, 3.6, 5.5, "", BLUE)
     arrow(ax, 10.4, 6.0, 10.4, 5.5, "", AMBER)
     arrow(ax, 7.0, 4.0, 7.0, 3.5, "", EMERALD)
-    arrow(ax, 11.4, 4.0, 11.4, 1.55, "", AMBER, ls="--")
+    # Route AI -> Ollama cleanly around the right margin without crossing the red box
+    ax.plot([13.5, 13.8, 13.8, 13.5], [4.75, 4.75, 0.95, 0.95], color=AMBER, lw=1.5, linestyle="--", zorder=6)
+    arrow(ax, 13.7, 0.95, 13.5, 0.95, "", AMBER, ls="--")
     arrow(ax, 6.0, 2.1, 2.5, 1.55, "", SLATE)
     arrow(ax, 7.0, 2.1, 7.0, 1.55, "", BLUE)
 

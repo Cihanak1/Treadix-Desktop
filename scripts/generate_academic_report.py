@@ -23,8 +23,9 @@ def replace_text_in_paragraph(p, old, new):
             p.text = p.text.replace(old, new)
 
 
-def add_h1(doc, text):
-    doc.add_page_break()
+def add_h1(doc, text, page_break=True):
+    if page_break:
+        doc.add_page_break()
     p = doc.add_paragraph()
     p.paragraph_format.space_before = Pt(6)
     p.paragraph_format.space_after = Pt(8)
@@ -159,7 +160,7 @@ def build_docx():
         tbl._element.getparent().remove(tbl._element)
 
     # ── 1. GİRİŞ ──────────────────────────────────────────────────────────
-    add_h1(doc, "1. GİRİŞ")
+    add_h1(doc, "1. GİRİŞ", page_break=False)
 
     add_h2(doc, "1.1. Projenin Tanıtılması")
     add_body(doc,
