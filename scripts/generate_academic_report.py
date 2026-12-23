@@ -261,11 +261,23 @@ def build_docx():
     ])
 
     add_body(doc,
-        "Aşağıda geliştirme sürecinde alınan çalışan kontrol paneli ekran görüntüsü yer almaktadır. DevExpress WinForms "
-        "arayüzünde 26.2.3 değerlendirme sürümü açılış bilgi penceresi manuel onay gerektirdiğinden, tüm 13 ekranın "
-        "açık ve koyu tema görüntülerini tek komutla üreten --qa-capture modu uygulamaya entegre edilmiştir.")
-    add_figure(doc, os.path.join(ASSETS_DIR, "screenshot_dashboard_light.png"),
-               "Şekil 3.1: Treadix Kontrol Paneli Referans Ekran Görüntüsü (Açık Tema)")
+        "Aşağıda gerçek DevExpress WinForms 26.2.3 (WXI Açık ve WXI Darkness Koyu) uygulamasından alınan nihai ekran görüntüleri yer almaktadır:")
+    after_dir = r"C:\Users\cihan\Desktop\Treadix-CSharp\docs\screenshots_AFTER"
+    screenshots_to_embed = [
+        ("01_login_light.png", "Şekil 3.1: Treadix Giriş Ekranı (LoginForm — WXI Açık Tema)", 4.0),
+        ("02_dashboard_light.png", "Şekil 3.2: Kontrol Paneli — Canlı KPI, 7 Günlük Trend ve Marka Dağılımı (WXI Açık Tema)", 6.0),
+        ("02_dashboard_dark.png", "Şekil 3.3: Kontrol Paneli — Koyu Tema Doğrulaması (WXI Darkness)", 6.0),
+        ("03_products_light.png", "Şekil 3.4: Ürün Kataloğu — 120 Ürün, Akıllı Filtreleme ve Depo Stok Detay Paneli", 6.0),
+        ("04_stock_light.png", "Şekil 3.5: Stok Yönetimi — Depo Bazlı Stok ve Kritik Seviye Renklendirmesi", 6.0),
+        ("05_warehouses_light.png", "Şekil 3.6: Depo ve Transfer Yönetimi", 6.0),
+        ("06_inventory_light.png", "Şekil 3.7: Fiziksel Stok Sayımı Ekranı", 6.0),
+        ("07_sales_light.png", "Şekil 3.8: Satış İşlemleri — Özet Bandı, Belge Listesi ve Seçili Satış Kalemleri", 6.0),
+        ("08_purchases_light.png", "Şekil 3.9: Alış İşlemleri ve Maliyet Özeti", 6.0),
+    ]
+    for fname, cap, w in screenshots_to_embed:
+        fpath = os.path.join(after_dir, fname)
+        if os.path.exists(fpath):
+            add_figure(doc, fpath, cap, width_in=w)
 
     add_h2(doc, "3.1.1. Nesne Tabanlı Programlama (YMH219) Kavramlarının Projede Kullanımı")
     add_table(doc, ["OOP Kavramı", "Gerçek Dosya ve Sınıf", "Kullanım Amacı"], [
