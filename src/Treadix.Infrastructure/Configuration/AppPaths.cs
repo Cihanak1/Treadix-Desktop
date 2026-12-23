@@ -10,6 +10,7 @@ public static class AppPaths
     public static string TemplatesDirectory => EnsureDir(Path.Combine(LocalDataRoot, "templates"));
     public static string PreferencesFile => Path.Combine(EnsureDir(Path.Combine(LocalDataRoot, "config")), "user_preferences.json");
     public static string DemoDatabasePath => Path.Combine(EnsureDir(Path.Combine(LocalDataRoot, "data")), "treadix_demo.db");
+    public static string RichAcademicDemoDatabasePath => Path.Combine(EnsureDir(Path.Combine(LocalDataRoot, "data")), "treadix_academic_demo_v2.db");
 
     private static string EnsureDir(string path)
     {

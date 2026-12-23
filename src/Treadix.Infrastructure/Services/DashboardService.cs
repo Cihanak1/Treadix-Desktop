@@ -34,7 +34,11 @@ public sealed record ExtendedDashboardAnalytics(
     decimal MonthlyGrossProfit,
     decimal MonthlyGrossMarginPercent,
     IReadOnlyList<BrandSalesMetric> BrandSales,
-    IReadOnlyList<WarehouseStockMetric> WarehouseStocks);
+    IReadOnlyList<WarehouseStockMetric> WarehouseStocks,
+    decimal CalendarMonthSalesTotal = 0m,
+    decimal CalendarMonthGrossProfit = 0m,
+    decimal CalendarMonthGrossMarginPercent = 0m,
+    decimal PreviousCalendarMonthSalesTotal = 0m);
 
 public sealed class DashboardService
 {
@@ -198,6 +202,38 @@ public sealed class DashboardService
             .OrderByDescending(w => w.TotalUnits)
             .ToList();
 
+        // Takvim ayı (1. gün -> bugün) ve önceki takvim ayı karşılaştırması
+        var utcToday = DateTime.UtcNow.Date;
+        var calMonthStart = new DateTimeOffset(new DateTime(utcToday.Year, utcToday.Month, 1), TimeSpan.Zero);
+        var prevMonthStart = calMonthStart.AddMonths(-1);
+
+        var calMonthSales = await _db.Sales.AsNoTracking()
+            .Include(s => s.Items).ThenInclude(i => i.Product)
+            .Where(s => s.Status == DocumentStatus.Confirmed && s.SoldAt >= prevMonthStart)
+            .ToListAsync(ct);
+
+        decimal calSalesTotal = 0m, calNet = 0m, calCogs = 0m, prevCalSalesTotal = 0m;
+        foreach (var sale in calMonthSales)
+        {
+            var calc = FinancialCalculator.CalculateDocumentTotals(
+                sale.Items.Select(i => FinancialCalculator.CalculateLine(i.Quantity, i.UnitPrice, i.DiscountRate, i.VatRate)));
+            if (sale.SoldAt >= calMonthStart)
+            {
+                calSalesTotal += calc.GrandTotal;
+                calNet += calc.NetSubtotal;
+                calCogs += sale.Items.Sum(i => FinancialCalculator.RoundCurrency((i.Product?.PurchasePrice ?? 0m) * i.Quantity));
+            }
+            else
+            {
+                prevCalSalesTotal += calc.GrandTotal;
+            }
+        }
+
+        var calProfit = FinancialCalculator.RoundCurrency(calNet - calCogs);
+        var calMargin = calCogs > 0m
+            ? FinancialCalculator.CalculateProfitMarginPercent(calCogs, calNet)
+            : (calNet > 0m ? 100m : 0m);
+
         return new ExtendedDashboardAnalytics(
             FinancialCalculator.RoundCurrency(monthlySalesTotal),
             FinancialCalculator.RoundCurrency(monthlyPurchasesTotal),
@@ -205,6 +241,10 @@ public sealed class DashboardService
             grossProfit,
             grossMargin,
             brandSales,
-            warehouseStocks);
+            warehouseStocks,
+            FinancialCalculator.RoundCurrency(calSalesTotal),
+            calProfit,
+            calMargin,
+            FinancialCalculator.RoundCurrency(prevCalSalesTotal));
     }
 }

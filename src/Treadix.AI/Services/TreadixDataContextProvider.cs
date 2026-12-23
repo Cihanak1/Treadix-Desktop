@@ -131,6 +131,9 @@ public sealed partial class TreadixDataContextProvider : ITreadixDataContextProv
         if (canSales)
         {
             sb.AppendLine($"- Bugünkü Onaylı Satış Toplamı: {summary.TodaySalesTotal:N2} TL");
+            sb.AppendLine($"- Bu Takvim Ayı ({DateTime.Now:MMMM yyyy}) Satış Toplamı: {ext.CalendarMonthSalesTotal:N2} TL");
+            sb.AppendLine($"- Bu Takvim Ayı Brüt Kâr: {ext.CalendarMonthGrossProfit:N2} TL (Marj: %{ext.CalendarMonthGrossMarginPercent:0.0})");
+            sb.AppendLine($"- Önceki Takvim Ayı Satış Toplamı: {ext.PreviousCalendarMonthSalesTotal:N2} TL");
             sb.AppendLine($"- Son 30 Gün Satış Toplamı: {ext.MonthlySalesTotal:N2} TL");
             sb.AppendLine($"- Son 30 Gün Alış Toplamı: {ext.TotalPurchases30Days:N2} TL");
             sb.AppendLine($"- Son 30 Gün Brüt Kâr: {ext.MonthlyGrossProfit:N2} TL (Brüt Marj: %{ext.MonthlyGrossMarginPercent:0.0})");

@@ -95,4 +95,34 @@ public sealed class ExtendedUiServicesTests
             File.WriteAllBytes(Path.Combine(reportDir, "Treadix_Ornek_Satis_Faturasi.pdf"), bytes);
         }
     }
+
+    [Fact]
+    public async Task AcademicDemoSeeder_ProducesRichConsistentDataset_AndIsIdempotent()
+    {
+        var conn = new SqliteConnection("Data Source=:memory:");
+        await conn.OpenAsync();
+        await using var _ = conn;
+        var opts = new DbContextOptionsBuilder<TreadixDbContext>().UseSqlite(conn).Options;
+        await using var db = new TreadixDbContext(opts);
+
+        var seeder = new AcademicDemoSeeder(db);
+        await seeder.SeedRichAcademicDatasetAsync();
+        await seeder.SeedRichAcademicDatasetAsync(); // Idempotency check
+
+        Assert.Equal(120, await db.Products.CountAsync());
+        Assert.Equal(12, await db.Brands.CountAsync());
+        Assert.Equal(4, await db.Warehouses.CountAsync());
+        Assert.Equal(30, await db.Customers.CountAsync());
+        Assert.Equal(15, await db.Suppliers.CountAsync());
+        Assert.True(await db.Sales.CountAsync() >= 200);
+        Assert.Equal(85, await db.PurchaseOrders.CountAsync());
+        Assert.Equal(32, await db.Transfers.CountAsync());
+        Assert.Equal(16, await db.InventoryCounts.CountAsync());
+
+        var dash = new DashboardService(db);
+        var ext = await dash.GetExtendedAnalyticsAsync();
+        Assert.True(ext.CalendarMonthSalesTotal > 0m);
+        Assert.True(ext.CalendarMonthGrossProfit > 0m);
+        Assert.True(ext.BrandSales.Count >= 5);
+    }
 }

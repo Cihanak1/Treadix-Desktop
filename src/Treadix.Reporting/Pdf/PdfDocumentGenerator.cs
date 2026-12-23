@@ -246,7 +246,7 @@ public sealed class PdfDocumentGenerator
 
         var titleCell = row.Cells[1];
         titleCell.VerticalAlignment = VerticalAlignment.Center;
-        var titleP = titleCell.AddParagraph($"  TREADIX ERP — {reportTitle.ToUpperInvariant()}");
+        var titleP = titleCell.AddParagraph($"  TREADIX ERP — {reportTitle.ToUpper(new System.Globalization.CultureInfo("tr-TR"))}");
         titleP.Format.Font.Name = "Segoe UI";
         titleP.Format.Font.Size = 13;
         titleP.Format.Font.Bold = true;
