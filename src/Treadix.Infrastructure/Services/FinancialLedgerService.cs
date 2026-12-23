@@ -168,4 +168,54 @@ public sealed class FinancialLedgerService
 
         return new PeriodProfitReportDto(fromUtc, toUtc, sales.Count, units, gross, discounts, net, vat, cogs, profit, margin);
     }
+
+    public async Task<IReadOnlyList<CustomerStatementDto>> GetAllCustomerStatementsAsync(CancellationToken ct = default)
+    {
+        var customers = await _db.Customers.AsNoTracking().OrderBy(c => c.Name).ToListAsync(ct);
+        var sales = await _db.Sales.AsNoTracking()
+            .Include(s => s.Items)
+            .Where(s => s.CustomerId != null && s.Status == DocumentStatus.Confirmed)
+            .ToListAsync(ct);
+
+        var salesByCustomer = sales.GroupBy(s => s.CustomerId!.Value).ToDictionary(g => g.Key, g => g.ToList());
+        var list = new List<CustomerStatementDto>(customers.Count);
+        foreach (var c in customers)
+        {
+            var cSales = salesByCustomer.GetValueOrDefault(c.Id, []);
+            var totalSales = cSales.Sum(s =>
+                FinancialCalculator.CalculateDocumentTotals(
+                    s.Items.Select(i => FinancialCalculator.CalculateLine(i.Quantity, i.UnitPrice, i.DiscountRate, i.VatRate))).GrandTotal);
+            var collected = FinancialCalculator.RoundCurrency(Math.Max(0m, totalSales - c.Balance));
+            list.Add(new CustomerStatementDto(c.Id, c.Name, c.Balance, cSales.Count, totalSales, collected));
+        }
+        return list;
+    }
+
+    public async Task<IReadOnlyList<SupplierStatementDto>> GetAllSupplierStatementsAsync(CancellationToken ct = default)
+    {
+        var suppliers = await _db.Suppliers.AsNoTracking().OrderBy(s => s.Name).ToListAsync(ct);
+        var purchases = await _db.PurchaseOrders.AsNoTracking()
+            .Include(p => p.Items)
+            .Where(p => p.Status == DocumentStatus.Confirmed || p.Status == DocumentStatus.Received)
+            .ToListAsync(ct);
+
+        var poBySupplier = purchases.GroupBy(p => p.SupplierId).ToDictionary(g => g.Key, g => g.ToList());
+        var list = new List<SupplierStatementDto>(suppliers.Count);
+        foreach (var s in suppliers)
+        {
+            var sPo = poBySupplier.GetValueOrDefault(s.Id, []);
+            var totalPo = sPo.Sum(p =>
+                FinancialCalculator.CalculateDocumentTotals(
+                    p.Items.Select(i => FinancialCalculator.CalculateLine(i.Quantity, i.UnitPrice, i.DiscountRate, i.VatRate))).GrandTotal);
+            list.Add(new SupplierStatementDto(s.Id, s.Name, sPo.Count, totalPo));
+        }
+        return list;
+    }
+
+    public async Task<IReadOnlyList<AuditLog>> GetFinanceHistoryAsync(int take = 100, CancellationToken ct = default) =>
+        await _db.AuditLogs.AsNoTracking()
+            .Where(a => a.Category == "Finance")
+            .OrderByDescending(a => a.Timestamp)
+            .Take(take)
+            .ToListAsync(ct);
 }

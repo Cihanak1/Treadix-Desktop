@@ -162,6 +162,20 @@ public sealed class DocumentQueryAndCrudService
         return new PagedResult<SaleSummaryDto>(dtos, total, page, pageSize);
     }
 
+    public async Task<Sale?> GetSaleDetailAsync(long saleId, CancellationToken ct = default) =>
+        await _db.Sales.AsNoTracking()
+            .Include(s => s.Customer)
+            .Include(s => s.Warehouse)
+            .Include(s => s.Items).ThenInclude(i => i.Product).ThenInclude(p => p!.Brand)
+            .FirstOrDefaultAsync(s => s.Id == saleId, ct);
+
+    public async Task<PurchaseOrder?> GetPurchaseDetailAsync(long purchaseId, CancellationToken ct = default) =>
+        await _db.PurchaseOrders.AsNoTracking()
+            .Include(p => p.Supplier)
+            .Include(p => p.Warehouse)
+            .Include(p => p.Items).ThenInclude(i => i.Product).ThenInclude(pr => pr!.Brand)
+            .FirstOrDefaultAsync(p => p.Id == purchaseId, ct);
+
     // ── Purchase Orders CRUD, Filtering & Cancellation ───────────────────
     public async Task<PurchaseOrder> CreatePurchaseOrderAsync(long supplierId, long warehouseId, long userId, IReadOnlyList<DocumentLineInput> lines, string? note = null, CancellationToken ct = default)
     {
