@@ -15,6 +15,7 @@ public sealed class ChatConversation
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Title { get; set; } = "Yeni Sohbet";
+    public string DataSourceLabel { get; set; } = "Akademik Demo (120 Ürün)";
     public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
     public List<ChatMessage> Messages { get; set; } = [];

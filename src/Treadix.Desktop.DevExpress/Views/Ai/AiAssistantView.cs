@@ -38,7 +38,7 @@ public sealed partial class AiAssistantView : BaseModuleControl
     private static partial Regex BoldRegex();
 
     public override string ModuleTitle => "Treadix AI Asistan";
-    public override string ModuleSubtitle => "Yerel yapay zekâ (Ollama) ile salt okunur, yetki kontrollü stok, satış ve finans asistanı";
+    public override string ModuleSubtitle => "Yerel Ollama ile salt okunur stok, satış ve finans asistanı";
 
     public AiAssistantView(
         IServiceScopeFactory scopeFactory,
@@ -55,7 +55,7 @@ public sealed partial class AiAssistantView : BaseModuleControl
         var split = new SplitContainerControl
         {
             Dock = DockStyle.Fill,
-            SplitterPosition = 264,
+            SplitterPosition = 290,
             FixedPanel = SplitFixedPanel.Panel1
         };
 
@@ -94,12 +94,12 @@ public sealed partial class AiAssistantView : BaseModuleControl
         };
         string[] quickQuestions =
         [
-            "Kritik stok seviyesindeki ürünler hangileri?",
-            "Bugünkü satış ve bu ayki kâr ne kadar?",
+            "Kritik stoktaki ürünler hangileri?",
+            "Bugünkü satış ve bu ayki kâr nedir?",
             "Hangi müşterilerin borcu var?",
-            "205/55R16 ebadı stokta bulunuyor mu?",
+            "205/55R16 stokta bulunuyor mu?",
             "Depoların stok durumları nasıl?",
-            "Treadix'te satış işlemi nasıl yapılır?"
+            "Treadix'te satış nasıl yapılır?"
         ];
         for (var i = 0; i < quickQuestions.Length; i++)
         {
@@ -221,16 +221,23 @@ public sealed partial class AiAssistantView : BaseModuleControl
         _lblTyping.Appearance.ForeColor = ThemeManager.TextMuted;
     }
 
+    private string CurrentDataSourceLabel =>
+        _preferences.Current.DemoMode ? "Akademik Demo (120 Ürün)" : "PostgreSQL Veritabanı";
+
     public override async Task RefreshDataAsync(CancellationToken ct = default)
     {
+        var currentSource = CurrentDataSourceLabel;
         _conversations = (await _historyRepo.LoadAllAsync(ct)).ToList();
-        if (_conversations.Count == 0)
+
+        // Veritabanı kaynağı değiştiyse eski sohbeti güncel doğrulama gibi açma; yeni sohbet başlat
+        var matching = _conversations.FirstOrDefault(c => string.Equals(c.DataSourceLabel, currentSource, StringComparison.OrdinalIgnoreCase));
+        if (matching is null)
         {
             StartNewConversation();
         }
         else
         {
-            _activeConversation = _conversations[0];
+            _activeConversation = matching;
             BindHistoryList();
             RenderAllMessages();
         }
@@ -260,7 +267,11 @@ public sealed partial class AiAssistantView : BaseModuleControl
 
     private void StartNewConversation()
     {
-        _activeConversation = new ChatConversation { Title = $"Yeni Sohbet ({DateTime.Now:HH:mm})" };
+        _activeConversation = new ChatConversation
+        {
+            Title = $"Yeni Sohbet ({DateTime.Now:HH:mm})",
+            DataSourceLabel = CurrentDataSourceLabel
+        };
         _conversations.Insert(0, _activeConversation);
         BindHistoryList();
         RenderAllMessages();
@@ -403,7 +414,7 @@ public sealed partial class AiAssistantView : BaseModuleControl
         {
             Text = isUser
                 ? $"Siz  •  {msg.TimestampUtc.ToLocalTime():HH:mm}"
-                : $"Treadix AI Asistan  •  {msg.TimestampUtc.ToLocalTime():HH:mm}  •  Salt Okunur Doğrulanmış Veri",
+                : $"Treadix AI Asistan  •  {msg.TimestampUtc.ToLocalTime():HH:mm}  •  {_activeConversation.DataSourceLabel}",
             Dock = DockStyle.Left,
             AutoSizeMode = LabelAutoSizeMode.Default,
             Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),

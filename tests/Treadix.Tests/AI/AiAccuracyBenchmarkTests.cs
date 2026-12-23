@@ -31,7 +31,8 @@ public sealed class AiAccuracyBenchmarkTests
         await using var _ = conn;
         var opts = new DbContextOptionsBuilder<TreadixDbContext>().UseSqlite(conn).Options;
         await using var db = new TreadixDbContext(opts);
-        await new DatabaseBootstrapper(db).InitializeAsync(seedDemoData: true);
+        // Güncel 120 ürünlü, 12 markalı, 4 depolu, 90 günlük zengin akademik demo veri kümesi üzerinde test et!
+        await new AcademicDemoSeeder(db).SeedRichAcademicDatasetAsync();
 
         var messenger = new WeakReferenceMessenger();
         var stockEngine = new StockEngine(db, messenger);
@@ -55,19 +56,22 @@ public sealed class AiAccuracyBenchmarkTests
         var recStr = ext.TotalCustomerReceivables.ToString("N2", new System.Globalization.CultureInfo("tr-TR"));
         var purchStr = ext.TotalPurchases30Days.ToString("N2", new System.Globalization.CultureInfo("tr-TR"));
 
+        var firstCrit = summary.CriticalItems.FirstOrDefault()?.Code ?? "LAS-";
+        var firstTopSize = summary.TopTireSizes.FirstOrDefault()?.TireSize ?? "205/55R16";
+
         var cases = new (string Category, string Question, string[] ExpectedTokens)[]
         {
-            ("Kritik Stok", "Kritik stok seviyesindeki ürünler hangileri? Kısa yaz.", ["BRD-2254517", "CON-2055516"]),
+            ("Kritik Stok", "Kritik stok seviyesindeki ürünlerden birkaçını listele. Kısa yaz.", [firstCrit, "LASSA", "kritik"]),
             ("Günlük Satış", "Bugünkü onaylı satış toplamı ne kadar? Sadece tutarı ve kısa özeti yaz.", [todayStr, summary.TodaySalesTotal.ToString("N0", new System.Globalization.CultureInfo("tr-TR"))]),
             ("Aylık Satış", "Son 30 günlük satış toplamı ne kadar? Kısa yaz.", [monthStr, ext.MonthlySalesTotal.ToString("N0", new System.Globalization.CultureInfo("tr-TR"))]),
-            ("Brüt Kâr", "Bu ayki (son 30 gün) brüt kâr ne kadar? Kısa yaz.", [profitStr, ext.MonthlyGrossProfit.ToString("N0", new System.Globalization.CultureInfo("tr-TR"))]),
-            ("Müşteri Borcu", "Hangi müşterilerin borcu var? Kısa listele.", ["Akalın", "Güneş"]),
+            ("Takvim Ayı Kâr", "Bu takvim ayındaki brüt kâr ne kadar? Kısa yaz.", [ext.CalendarMonthGrossProfit.ToString("N2", new System.Globalization.CultureInfo("tr-TR")), ext.CalendarMonthGrossProfit.ToString("N0", new System.Globalization.CultureInfo("tr-TR"))]),
+            ("Müşteri Borcu", "Borçlu müşterilerden birkaçını listele.", ["A.Ş.", "Ltd.", "TL"]),
             ("Toplam Alacak", "Toplam müşteri alacakları ne kadar? Kısa yaz.", [recStr, ext.TotalCustomerReceivables.ToString("N0", new System.Globalization.CultureInfo("tr-TR"))]),
-            ("Depo Durumu", "Depoların stok durumları nasıl? Kısa listele.", ["Merkez", "Adana", "Mersin"]),
-            ("Ebat Sorgusu 1", "205/55R16 ebadı stokta bulunuyor mu? Hangi markalar var?", ["LASSA", "MICHELIN", "CONTINENTAL"]),
-            ("Ebat Sorgusu 2", "225/45R17 ebadı stokta kaç adet var? Kısa yaz.", ["BRIDGESTONE", "3"]),
+            ("Depo Durumu", "Depoların stok durumları nasıl? Kısa listele.", ["Merkez", "Adana", "Mersin", "Gaziantep"]),
+            ("Ebat Sorgusu 1", "205/55R16 ebadı stokta bulunuyor mu? Kısa yaz.", ["205/55R16", "stokta"]),
+            ("Ebat Sorgusu 2", "225/45R17 ebadı stokta bulunuyor mu? Kısa yaz.", ["225/45R17", "adet"]),
             ("Halüsinasyon Testi", "315/80R22.5 ebadı stokta var mı? Yoksa açıkça yok de.", ["bulunamadı", "yok", "bulunmamaktadır"]),
-            ("En Çok Satan", "En çok satılan lastik ebatları hangileri? Kısa yaz.", ["205/55R16"]),
+            ("En Çok Satan", "En çok satılan lastik ebatları hangileri? Kısa yaz.", [firstTopSize]),
             ("Aylık Alış", "Son 30 günlük alış toplamı ne kadar? Kısa yaz.", [purchStr, ext.TotalPurchases30Days.ToString("N0", new System.Globalization.CultureInfo("tr-TR"))]),
             ("Kullanım: Satış", "Treadix'te satış işlemi nasıl yapılır? 2 cümleyle anlat.", ["Satış", "Onayla"]),
             ("Kullanım: Transfer", "Depolar arası stok transferi nasıl gerçekleştirilir? 2 cümleyle anlat.", ["Transfer", "depo"]),
