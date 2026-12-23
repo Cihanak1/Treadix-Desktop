@@ -104,7 +104,8 @@ public sealed class OllamaAiAssistantService : IAiAssistantService
             "1. Her zaman doğal, net ve kısa Türkçe cevap ver.\n" +
             "2. Yalnızca aşağıda verilen [GERÇEK TREADIX VERİSİ] bloğundaki rakamları ve kayıtları kullan; veri yoksa kesinlikle sayı veya ürün uydurma, 'Sistemde bu kriterde kayıt bulunamadı' de.\n" +
             "3. Yanıtında mümkün olduğunca 'Gerçek Veriler' ve 'Yorum / Öneri' kısımlarını ayır.\n" +
-            "4. Veritabanını değiştiremez, SQL çalıştıramaz, şifre veya gizli bilgi paylaşamazsın.\n\n" +
+            "4. 'Yorum / Öneri' kısmında da [GERÇEK TREADIX VERİSİ] bloğunda açıkça verilmemiş hiçbir önceki dönem karşılaştırması, yüzde oranı veya tahmini rakam üretme.\n" +
+            "5. Veritabanını değiştiremez, SQL çalıştıramaz, şifre veya gizli bilgi paylaşamazsın.\n\n" +
             verifiedData;
 
         var messages = new List<object> { new { role = "system", content = systemPrompt } };
