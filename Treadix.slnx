@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Treadix.AI/Treadix.AI.csproj" />
     <Project Path="src/Treadix.Application/Treadix.Application.csproj" />
     <Project Path="src/Treadix.Backup/Treadix.Backup.csproj" />
     <Project Path="src/Treadix.Desktop/Treadix.Desktop.csproj" />

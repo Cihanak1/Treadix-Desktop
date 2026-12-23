@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Treadix.AI</RootNamespace>
+    <AssemblyName>Treadix.AI</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Treadix.Domain\Treadix.Domain.csproj" />
+    <ProjectReference Include="..\Treadix.Application\Treadix.Application.csproj" />
+    <ProjectReference Include="..\Treadix.Infrastructure\Treadix.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>
