@@ -315,7 +315,12 @@ public sealed class MainShellForm : FluentDesignForm
         void AddDefault(string key, string title) =>
             _moduleFactories[key] = _ => new PlaceholderModuleControl(title, _scopeFactory, _session, _notifications, _themeManager);
 
-        AddDefault("dashboard", "Kontrol Paneli");
+        _moduleFactories["dashboard"] = sp =>
+        {
+            var dv = sp.GetRequiredService<Views.Dashboard.DashboardView>();
+            dv.NavigateRequested += async (_, target) => await NavigateToModuleAsync(target);
+            return dv;
+        };
         _moduleFactories["products"] = sp => sp.GetRequiredService<Views.Products.ProductCatalogView>();
         _moduleFactories["stock"] = sp => sp.GetRequiredService<Views.Stock.StockManagementView>();
         _moduleFactories["warehouses"] = sp => sp.GetRequiredService<Views.Warehouse.WarehouseAndTransferView>();
