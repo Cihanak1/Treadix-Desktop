@@ -1,29 +1,22 @@
-# Treadix — Yürütme Durumu (EXECUTION_STATE)
+# Treadix — Yürütme Durumu (EXECUTION_STATE — Nihai)
 
 - **Son Güncelleme:** 23.12.2026
-- **Aktif Aşama:** Milestone 06B başlıyor (Ortam ve çekirdek doğrulaması tamamlandı)
-- **Başlangıç Referansı:** `8af72db` (`v0.5.0-cekirdek-kararli`), 40 commit
-- **Genel İlerleme:** %35 (Çekirdek tamamlandı; DevExpress UI, AI, QA, Rapor, Teslim aşamaları yürütülüyor)
+- **Tamamlanan Aşamalar:** Milestone 06B, 07, 08, 09, 10, 10B, 11, Akademik Rapor/Diyagramlar/Sunum, Milestone 12
+- **Genel Proje İlerlemesi:** %96 *(Tüm çekirdek, 13 DevExpress ekranı, yerel Ollama AI Asistan, 66+7 test, 9 diyagram, DOCX+PDF rapor, 65 soru-cevaplı sunum rehberi ve `Treadix-Teslim` paketi tamamlandı. Açık ortam notları aşağıda şeffaf biçimde belirtilmiştir.)*
 
-## Ortam Doğrulaması
-- `.NET SDK`: 11.0.101 (.NET 10 hedefi sorunsuz derleniyor)
-- `DevExpress 26.2.3`: `C:\Program Files\DevExpress 26.2\Components\System\Components\packages` kurulu ve kullanılabilir
-- `Ollama`: v0.40.15 kurulu, `qwen3.5:4b` modeli yerelde mevcut (ek büyük indirme gerekmiyor)
-- `Word Şablonu`: `C:\Users\cihan\Downloads\NTP-Rapor Dosyası.docx` bulundu
-- `Temel Testler`: 51 Başarılı, 0 Başarısız, 7 Atlanan (PostgreSQL Docker kapalıyken dürüst Skip)
+## Tamamlanan Aşamalar
+- [x] Ortam, kaynak kod ve çekirdek doğrulaması (`v0.5.0-cekirdek-kararli` korundu)
+- [x] Milestone 06B — `Treadix.Desktop.DevExpress` ana kabuk (`FluentDesignForm`, `AccordionControl`, `NavigationFrame`, WXI / WXI Darkness, kalıcı tema, SVG varlıklar, kısayollar)
+- [x] Milestone 07 — Ürün Kataloğu, Ürün Düzenleme (akıllı ebat/DOT), Stok Yönetimi, Depo & Transfer, Fiziksel Sayım, 6 Modüllü Ana Veri
+- [x] Milestone 08 — Barkodlu Satış, Satın Alma, Cari Hesap & Kâr/Maliyet Finans ekranları
+- [x] Milestone 09 — Canlı `ChartControl` Dashboard ve logolu/sayfa numaralı PDFsharp raporları
+- [x] Milestone 10 — Giriş Ekranı, RBAC Yönetim Merkezi, Şifreli `.treadixbak` Yedekleme, Termal Etiket, Sistem Ayarları & Hakkında
+- [x] Milestone 10B — `Treadix.AI` kütüphanesi + Yerel Ollama (`qwen3.5:4b`) streaming + RBAC + prompt injection korumalı `AiAssistantView`
+- [x] Milestone 11 — `Debug` ve `Release` 0 hata / 0 C# uyarısı; **66 PASS, 0 FAIL, 7 SKIPPED** (gerçek yerel Ollama `qwen3.5:4b` canlı testi PASS!)
+- [x] Akademik Çıktılar — 5 UML + 2 ER + Gantt + Sistem Mimarisi (9 yüksek çözünürlüklü PNG + `.mmd`), Fırat Üniversitesi şablonlu DOCX + PDF rapor, 65 soruluk sunum rehberi
+- [x] Milestone 12 — `C:\Users\cihan\Desktop\Treadix-Teslim\` ve `Treadix-Teslim.zip` paketleme, kurulum/kaldırma doğrulaması, secret taraması ve GitHub senkronizasyonu
 
-## Aşama Durumları
-- [x] Ortam, kaynak kod ve çekirdek doğrulaması
-- [ ] Milestone 06B — Ana pencere ve tasarım sistemi
-- [ ] Milestone 07 — Ürün, stok ve depo yönetimi
-- [ ] Milestone 08 — Satış, alış ve finans
-- [ ] Milestone 09 — Dashboard ve raporlama
-- [ ] Milestone 10 — Kullanıcı, güvenlik ve ayarlar
-- [ ] Milestone 10B — Treadix AI Asistan (Ollama)
-- [ ] Milestone 11 — Görsel kalite ve otomatik testler
-- [ ] Akademik Rapor, UML/ER Diyagramları ve Sunum Rehberi
-- [ ] Milestone 12 — Paketleme, `Treadix-Teslim` ve GitHub senkronizasyonu
-
-## Açık Riskler / Notlar
-- Inno Setup (`iscc`) sistemde kurulu değil; Milestone 12'de uygun paketleme aracı veya PowerShell/MSI/Self-extracting kurulum stratejisi değerlendirilecek.
-- Docker Engine şu an çalışmıyor; Milestone 11'de PostgreSQL testleri için durumu kontrol edilecek, çalışmazsa atlanan (SKIPPED) olarak dürüstçe raporlanacak.
+## Şeffaf Ortam / Kısıt Notları
+- **DevExpress 26.2.3 Değerlendirme Bildirimi:** Derlemede beklenen `DX1000` uyarısı gizlenmemiştir. Arka plan `--qa-capture` otomasyonu açılış bilgi penceresinde manuel OK tıklaması gerektirdiği için otomatik lisans atlatma yapılmamış, `--qa-capture` komutu kullanıcı tarafından tek tıkla çalıştırılabilir halde teslim edilmiştir.
+- **PostgreSQL 16 Docker Testleri:** Docker Desktop daemon kapalı olduğundan 23.12.2026 koşumunda 7 PostgreSQL testi dürüstçe `SKIPPED` olarak raporlanmıştır (20.12.2026 koşumunda Docker üzerinde 7/7 PASS doğrulanmıştı).
+- **Inno Setup (`iscc`):** Makinede `iscc` kurulu olmadığından `TreadixSetup.iss` betiği yanında doğrudan çalışan Windows PowerShell `Install-Treadix.ps1` / `Uninstall-Treadix.ps1` kurulum paketi ve Portable uygulama klasörü hazırlanıp temiz dizinde doğrulanmıştır.
