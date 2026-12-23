@@ -25,6 +25,16 @@ public sealed record CriticalStockRow(long ProductId, string Code, string TireSi
 public sealed record DailyTrendPoint(DateOnly Date, string Label, decimal SalesAmount, decimal PurchaseAmount);
 public sealed record TopTireSizeMetric(string TireSize, int TotalQty, decimal TotalRevenue);
 public sealed record RecentActivityRow(DateTimeOffset Timestamp, string Category, string Action, string Module, string Username);
+public sealed record BrandSalesMetric(string BrandName, int UnitsSold, decimal Revenue);
+public sealed record WarehouseStockMetric(string WarehouseName, int TotalUnits);
+public sealed record ExtendedDashboardAnalytics(
+    decimal MonthlySalesTotal,
+    decimal TotalPurchases30Days,
+    decimal TotalCustomerReceivables,
+    decimal MonthlyGrossProfit,
+    decimal MonthlyGrossMarginPercent,
+    IReadOnlyList<BrandSalesMetric> BrandSales,
+    IReadOnlyList<WarehouseStockMetric> WarehouseStocks);
 
 public sealed class DashboardService
 {
@@ -127,5 +137,71 @@ public sealed class DashboardService
             totalProducts, totalCustomers, totalSuppliers, totalWarehouses, totalBrands,
             totalStockUnits, criticalList.Count, todaySales, todayPurchases,
             criticalList, trend, topSizes, recentLogs);
+    }
+
+    public async Task<ExtendedDashboardAnalytics> GetExtendedAnalyticsAsync(CancellationToken ct = default)
+    {
+        var monthStart = new DateTimeOffset(DateTime.UtcNow.Date.AddDays(-29), TimeSpan.Zero);
+
+        var monthlySales = await _db.Sales.AsNoTracking()
+            .Include(s => s.Items).ThenInclude(i => i.Product).ThenInclude(p => p!.Brand)
+            .Where(s => s.Status == DocumentStatus.Confirmed && s.SoldAt >= monthStart)
+            .ToListAsync(ct);
+
+        var monthlyPurchases = await _db.PurchaseOrders.AsNoTracking()
+            .Include(p => p.Items)
+            .Where(p => (p.Status == DocumentStatus.Confirmed || p.Status == DocumentStatus.Received) && p.OrderedAt >= monthStart)
+            .ToListAsync(ct);
+
+        decimal monthlySalesTotal = 0m, monthlyNet = 0m, monthlyCogs = 0m;
+        foreach (var sale in monthlySales)
+        {
+            var calc = FinancialCalculator.CalculateDocumentTotals(
+                sale.Items.Select(i => FinancialCalculator.CalculateLine(i.Quantity, i.UnitPrice, i.DiscountRate, i.VatRate)));
+            monthlySalesTotal += calc.GrandTotal;
+            monthlyNet += calc.NetSubtotal;
+            monthlyCogs += sale.Items.Sum(i => FinancialCalculator.RoundCurrency((i.Product?.PurchasePrice ?? 0m) * i.Quantity));
+        }
+
+        var monthlyPurchasesTotal = monthlyPurchases.Sum(p =>
+            FinancialCalculator.CalculateDocumentTotals(
+                p.Items.Select(i => FinancialCalculator.CalculateLine(i.Quantity, i.UnitPrice, i.DiscountRate, i.VatRate))).GrandTotal);
+
+        var receivables = await _db.Customers.AsNoTracking()
+            .Where(c => c.Active && c.Balance > 0m)
+            .SumAsync(c => (decimal?)c.Balance, ct) ?? 0m;
+
+        var grossProfit = FinancialCalculator.RoundCurrency(monthlyNet - monthlyCogs);
+        var grossMargin = monthlyCogs > 0m
+            ? FinancialCalculator.CalculateProfitMarginPercent(monthlyCogs, monthlyNet)
+            : (monthlyNet > 0m ? 100m : 0m);
+
+        var brandSales = monthlySales
+            .SelectMany(s => s.Items)
+            .Where(i => i.Product?.Brand is not null)
+            .GroupBy(i => i.Product!.Brand!.Name)
+            .Select(g => new BrandSalesMetric(
+                g.Key,
+                g.Sum(x => x.Quantity),
+                g.Sum(x => FinancialCalculator.CalculateLine(x.Quantity, x.UnitPrice, x.DiscountRate, x.VatRate).TotalAmount)))
+            .OrderByDescending(b => b.Revenue)
+            .Take(8)
+            .ToList();
+
+        var warehouseStocks = await _db.Stocks.AsNoTracking()
+            .Include(s => s.Warehouse)
+            .GroupBy(s => s.Warehouse != null ? s.Warehouse.Name : "Bilinmeyen")
+            .Select(g => new WarehouseStockMetric(g.Key, g.Sum(x => x.Quantity)))
+            .OrderByDescending(w => w.TotalUnits)
+            .ToListAsync(ct);
+
+        return new ExtendedDashboardAnalytics(
+            FinancialCalculator.RoundCurrency(monthlySalesTotal),
+            FinancialCalculator.RoundCurrency(monthlyPurchasesTotal),
+            FinancialCalculator.RoundCurrency(receivables),
+            grossProfit,
+            grossMargin,
+            brandSales,
+            warehouseStocks);
     }
 }

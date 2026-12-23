@@ -81,14 +81,9 @@ public sealed class PdfDocumentGenerator
         section.PageSetup.LeftMargin = Unit.FromCentimeter(1.5);
         section.PageSetup.RightMargin = Unit.FromCentimeter(1.5);
         section.PageSetup.TopMargin = Unit.FromCentimeter(1.5);
-        section.PageSetup.BottomMargin = Unit.FromCentimeter(1.5);
+        section.PageSetup.BottomMargin = Unit.FromCentimeter(1.8);
 
-        var header = section.AddParagraph($"TREADIX ENTERPRISE ERP — {model.Title.ToUpperInvariant()}");
-        header.Format.Font.Name = "Segoe UI";
-        header.Format.Font.Size = 14;
-        header.Format.Font.Bold = true;
-        header.Format.Font.Color = Colors.DarkSlateGray;
-        header.Format.SpaceAfter = Unit.FromPoint(8);
+        AddBrandedHeaderAndFooter(section, model.Title);
 
         var meta = section.AddParagraph();
         meta.Format.Font.Name = "Segoe UI";
@@ -184,12 +179,9 @@ public sealed class PdfDocumentGenerator
         section.PageSetup.PageFormat = PageFormat.A4;
         section.PageSetup.LeftMargin = Unit.FromCentimeter(1.5);
         section.PageSetup.RightMargin = Unit.FromCentimeter(1.5);
+        section.PageSetup.BottomMargin = Unit.FromCentimeter(1.8);
 
-        var h = section.AddParagraph($"TREADIX — {title.ToUpperInvariant()}");
-        h.Format.Font.Name = "Segoe UI";
-        h.Format.Font.Size = 13;
-        h.Format.Font.Bold = true;
-        h.Format.SpaceAfter = Unit.FromPoint(6);
+        AddBrandedHeaderAndFooter(section, title);
 
         var sub = section.AddParagraph($"Oluşturma Tarihi: {DateTime.Now:dd.MM.yyyy HH:mm}   |   Toplam Satır: {rows.Count}");
         sub.Format.Font.Name = "Segoe UI";
@@ -232,5 +224,45 @@ public sealed class PdfDocumentGenerator
         using var ms = new MemoryStream();
         renderer.PdfDocument.Save(ms, closeStream: false);
         return ms.ToArray();
+    }
+
+    private static void AddBrandedHeaderAndFooter(Section section, string reportTitle)
+    {
+        var brandTable = section.AddTable();
+        brandTable.Borders.Visible = false;
+        brandTable.AddColumn(Unit.FromCentimeter(1.4));
+        brandTable.AddColumn(Unit.FromCentimeter(16.6));
+
+        var row = brandTable.AddRow();
+        var emblemCell = row.Cells[0];
+        emblemCell.Shading.Color = Color.FromRgb(13, 122, 95);
+        emblemCell.VerticalAlignment = VerticalAlignment.Center;
+        var emblemP = emblemCell.AddParagraph("TX");
+        emblemP.Format.Alignment = ParagraphAlignment.Center;
+        emblemP.Format.Font.Name = "Segoe UI";
+        emblemP.Format.Font.Size = 12;
+        emblemP.Format.Font.Bold = true;
+        emblemP.Format.Font.Color = Colors.White;
+
+        var titleCell = row.Cells[1];
+        titleCell.VerticalAlignment = VerticalAlignment.Center;
+        var titleP = titleCell.AddParagraph($"  TREADIX ERP — {reportTitle.ToUpperInvariant()}");
+        titleP.Format.Font.Name = "Segoe UI";
+        titleP.Format.Font.Size = 13;
+        titleP.Format.Font.Bold = true;
+        titleP.Format.Font.Color = Color.FromRgb(17, 24, 39);
+
+        var spacer = section.AddParagraph();
+        spacer.Format.SpaceAfter = Unit.FromPoint(6);
+
+        var footer = section.Footers.Primary.AddParagraph();
+        footer.Format.Font.Name = "Segoe UI";
+        footer.Format.Font.Size = 8;
+        footer.Format.Font.Color = Colors.Gray;
+        footer.Format.Alignment = ParagraphAlignment.Right;
+        footer.AddText($"Treadix Lastik & Depo Yönetim Sistemi  |  {DateTime.Now:dd.MM.yyyy HH:mm}  |  Sayfa ");
+        footer.AddPageField();
+        footer.AddText(" / ");
+        footer.AddNumPagesField();
     }
 }
