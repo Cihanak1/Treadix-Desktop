@@ -1,0 +1,134 @@
+# Treadix — Mermaid Diyagram Kaynakları (Gerçek Kaynak Kod ve Veritabanı Şemasından)
+
+## 1. UML Class Diagram
+```mermaid
+classDiagram
+    class BaseModuleControl {
+        <<abstract>>
+        #IServiceScopeFactory ScopeFactory
+        #AppSessionContext Session
+        #UiNotificationService Notifications
+        #DevExpressThemeManager ThemeManager
+        +ModuleTitle string*
+        +RefreshDataAsync(ct) Task
+        +ApplyGlobalSearch(text) void
+        #RunSafeAsync(action) Task
+    }
+    class ProductCatalogView {
+        +ModuleTitle string
+        +RefreshDataAsync(ct) Task
+        +OnNewRequested() void
+    }
+    class SalesDocumentView {
+        +ModuleTitle string
+        +RefreshDataAsync(ct) Task
+        +OnNewRequested() void
+    }
+    class AiAssistantView {
+        +ModuleTitle string
+        +RefreshDataAsync(ct) Task
+    }
+    BaseModuleControl <|-- ProductCatalogView
+    BaseModuleControl <|-- SalesDocumentView
+    BaseModuleControl <|-- AiAssistantView
+
+    class IStockEngine {
+        <<interface>>
+        +ApplyMovementAsync(...) Task~int~
+    }
+    class StockEngine {
+        -TreadixDbContext _db
+        -IMessenger _messenger
+        +ApplyMovementAsync(...) Task~int~
+    }
+    IStockEngine <|.. StockEngine
+
+    class DocumentWorkflowService {
+        -TreadixDbContext _db
+        -IStockEngine _stockEngine
+        +ConfirmSaleAsync(saleId, actorId) Task
+        +CancelSaleAsync(saleId, actorId) Task
+        +ConfirmPurchaseOrderAsync(poId, actorId) Task
+        +ConfirmTransferAsync(trId, actorId) Task
+        +ConfirmInventoryCountAsync(id, actorId) Task
+    }
+    DocumentWorkflowService --> IStockEngine
+
+    class IAiAssistantService {
+        <<interface>>
+        +CheckHealthAsync(settings, ct) Task~AiHealthStatus~
+        +StreamReplyAsync(...) IAsyncEnumerable~string~
+        +GetReplyAsync(...) Task~string~
+    }
+    class ITreadixDataContextProvider {
+        <<interface>>
+        +BuildAuthorizedReadOnlyContextAsync(prompt, session, ct) Task
+    }
+    class OllamaAiAssistantService {
+        -HttpClient _httpClient
+        -ITreadixDataContextProvider _dataProvider
+    }
+    class TreadixDataContextProvider {
+        -DashboardService _dashboard
+        -ProductCatalogService _catalog
+        -FinancialLedgerService _finance
+    }
+    IAiAssistantService <|.. OllamaAiAssistantService
+    ITreadixDataContextProvider <|.. TreadixDataContextProvider
+    OllamaAiAssistantService --> ITreadixDataContextProvider
+```
+
+## 2. UML Sequence Diagram (Satış Onayı ve Atomik Stok/Cari Güncelleme)
+```mermaid
+sequenceDiagram
+    actor Kullanici
+    participant UI as SalesEditorForm
+    participant CRUD as DocumentQueryAndCrudService
+    participant WF as DocumentWorkflowService
+    participant SE as StockEngine
+    participant DB as TreadixDbContext (SQLite/PG16)
+
+    Kullanici->>UI: Müşteri, depo ve kalemleri seçip Onayla'ya tıklar
+    UI->>CRUD: CreateSaleAsync(customerId, warehouseId, lines)
+    CRUD->>DB: INSERT sales & sale_items (Pending)
+    CRUD-->>UI: Sale (Id)
+    UI->>WF: ConfirmSaleAsync(saleId, userId, allowNegative=false)
+    WF->>DB: BEGIN TRANSACTION
+    loop Her satış kalemi
+        WF->>SE: ApplyMovementAsync(productId, whId, -qty)
+        SE->>DB: Stok yeterlilik kontrolü + UPDATE stocks + INSERT stock_movements
+    end
+    alt Stok yetersiz
+        SE-->>WF: InvalidOperationException("Yetersiz stok")
+        WF->>DB: ROLLBACK
+        WF-->>UI: Hata mesajı (Stok ve cari değişmez)
+    else Stok yeterli
+        WF->>DB: UPDATE sales SET status='Confirmed'
+        WF->>DB: UPDATE customers SET balance = balance + grandTotal
+        WF->>DB: COMMIT
+        WF-->>UI: Onaylandı + DomainEvent
+    end
+```
+
+## 3. Veritabanı ER Diyagramı (Temel Tablolar)
+```mermaid
+erDiagram
+    BRANDS ||--o{ PATTERNS : has
+    SEASONS ||--o{ PATTERNS : categorizes
+    BRANDS ||--o{ PRODUCTS : manufactures
+    PATTERNS ||--o{ PRODUCTS : defines
+    SEASONS ||--o{ PRODUCTS : classifies
+    PRODUCTS ||--o{ PRODUCT_BARCODES : has
+    PRODUCTS ||--o{ STOCKS : stored_in
+    WAREHOUSES ||--o{ STOCKS : holds
+    PRODUCTS ||--o{ STOCK_MOVEMENTS : tracks
+    WAREHOUSES ||--o{ STOCK_MOVEMENTS : logs
+    CUSTOMERS ||--o{ SALES : places
+    WAREHOUSES ||--o{ SALES : ships_from
+    SALES ||--o{ SALE_ITEMS : contains
+    SUPPLIERS ||--o{ PURCHASE_ORDERS : supplies
+    PURCHASE_ORDERS ||--o{ PURCHASE_ORDER_ITEMS : contains
+    ROLES ||--o{ USERS : assigns
+    ROLES ||--o{ ROLE_PERMISSIONS : grants
+    PERMISSIONS ||--o{ ROLE_PERMISSIONS : mapped
+```
