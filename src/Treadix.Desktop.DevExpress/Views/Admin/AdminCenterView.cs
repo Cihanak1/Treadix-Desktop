@@ -25,7 +25,7 @@ public sealed class AdminCenterView : BaseModuleControl
     private IReadOnlyList<Domain.Entities.Permission> _allPermissions = [];
 
     public override string ModuleTitle => "Kullanıcı, Güvenlik ve Yedekleme";
-    public override string ModuleSubtitle => "Kullanıcı hesapları, rol/yetki matrisi, son aktif yönetici koruması, audit log ve AES-256-GCM yedekleme";
+    public override string ModuleSubtitle => "Kullanıcı hesapları, rol/yetki matrisi, son aktif yönetici koruması, denetim günlüğü ve AES-256-GCM yedekleme";
 
     public AdminCenterView(
         IServiceScopeFactory scopeFactory,
@@ -55,8 +55,9 @@ public sealed class AdminCenterView : BaseModuleControl
         var rBar = GridStyleHelper.CreateToolbarPanel(48);
         var rFlow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
         _cmbRole.Width = 200;
-        _cmbRole.Properties.DisplayMember = "Name";
+        _cmbRole.Properties.DisplayMember = "Ad";
         _cmbRole.Properties.ValueMember = "Id";
+        _cmbRole.Properties.NullText = "Rol seçiniz...";
         _cmbRole.EditValueChanged += async (_, _) => await LoadSelectedRolePermissionsAsync();
         rFlow.Controls.Add(new LabelControl { Text = "Rol:", Margin = new Padding(0, 7, 6, 0) });
         rFlow.Controls.Add(_cmbRole);
@@ -71,8 +72,8 @@ public sealed class AdminCenterView : BaseModuleControl
         tabRoles.Controls.Add(rHost);
         tabRoles.Controls.Add(rBar);
 
-        // Tab 3: Audit Log
-        var tabAudit = new XtraTabPage { Text = "Denetim Günlüğü (Audit)" };
+        // Tab 3: Denetim Günlüğü
+        var tabAudit = new XtraTabPage { Text = "Denetim Günlüğü" };
         GridStyleHelper.ConfigureEnterpriseGrid(_gridAudit, _viewAudit);
         var aHost = new PanelControl { Dock = DockStyle.Fill, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(12, 8, 12, 8) };
         aHost.Controls.Add(_gridAudit);
@@ -125,8 +126,9 @@ public sealed class AdminCenterView : BaseModuleControl
 
             var roles = await auth.GetRolesAsync(token);
             _allPermissions = await auth.GetPermissionsAsync(token);
-            _cmbRole.Properties.DataSource = roles;
-            if (roles.Count > 0 && _cmbRole.EditValue is null) _cmbRole.EditValue = roles[0].Id;
+            var localizedRoles = roles.Select(r => new { r.Id, Ad = TurkishDisplayLocalizer.RoleDisplayName(r.Name) }).ToList();
+            _cmbRole.Properties.DataSource = localizedRoles;
+            if (localizedRoles.Count > 0 && _cmbRole.EditValue is null) _cmbRole.EditValue = localizedRoles[0].Id;
             await LoadSelectedRolePermissionsAsync();
 
             var logs = await auth.GetAuditLogsAsync(150, token);
@@ -206,8 +208,9 @@ public sealed class AdminCenterView : BaseModuleControl
         using var dlg = new XtraForm { Text = "Yeni Kullanıcı Oluştur", Size = new Size(440, 320), StartPosition = FormStartPosition.CenterParent };
         var txtU = new TextEdit(); var txtFull = new TextEdit(); var txtMail = new TextEdit(); var txtPass = new TextEdit();
         txtPass.Properties.UseSystemPasswordChar = true;
-        var cmbR = new LookUpEdit { Properties = { DataSource = roles, DisplayMember = "Name", ValueMember = "Id" } };
-        if (roles.Count > 0) cmbR.EditValue = roles.Last().Id;
+        var localizedRoles = roles.Select(r => new { r.Id, Ad = TurkishDisplayLocalizer.RoleDisplayName(r.Name) }).ToList();
+        var cmbR = new LookUpEdit { Properties = { DataSource = localizedRoles, DisplayMember = "Ad", ValueMember = "Id", NullText = "Rol seçiniz..." } };
+        if (localizedRoles.Count > 0) cmbR.EditValue = localizedRoles.Last().Id;
 
         var layout = new LayoutControl { Dock = DockStyle.Fill };
         layout.Root.GroupBordersVisible = false;

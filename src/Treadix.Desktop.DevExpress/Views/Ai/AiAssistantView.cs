@@ -277,6 +277,13 @@ public sealed partial class AiAssistantView : BaseModuleControl
         RenderAllMessages();
     }
 
+    public async Task AskLiveQuestionForQaAsync(string prompt)
+    {
+        StartNewConversation();
+        _txtInput.Text = prompt;
+        await SendCurrentPromptAsync();
+    }
+
     private void BindHistoryList()
     {
         _lstHistory.DataSource = null;

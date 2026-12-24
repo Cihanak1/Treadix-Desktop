@@ -38,6 +38,7 @@ public sealed class MainShellForm : FluentDesignForm
     private readonly Dictionary<string, AccordionControlElement> _navElements = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Func<IServiceProvider, BaseModuleControl>> _moduleFactories = new(StringComparer.OrdinalIgnoreCase);
     private BaseModuleControl? _activeModule;
+    public BaseModuleControl? ActiveModuleControl => _activeModule;
 
     public event EventHandler? LogoutRequested;
 
@@ -227,7 +228,7 @@ public sealed class MainShellForm : FluentDesignForm
 
         _btnUserProfile = new SimpleButton
         {
-            Text = "admin (Admin)",
+            Text = "admin (Yönetici)",
             Width = 148,
             Height = 30,
             Margin = new Padding(0, 0, 0, 0)

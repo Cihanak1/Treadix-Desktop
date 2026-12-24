@@ -29,6 +29,7 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        DevExpressTurkishLocalizer.Install();
         ApplicationConfiguration.Initialize();
         BonusSkins.Register();
         WindowsFormsSettings.SetDPIAware();
@@ -244,6 +245,10 @@ internal static class Program
             {
                 themeManager.ApplyTheme(false, persist: false);
                 await mainForm.NavigateToModuleAsync(mod);
+                if (mod == "ai" && mainForm.ActiveModuleControl is Views.Ai.AiAssistantView aiView)
+                {
+                    await aiView.AskLiveQuestionForQaAsync("Kritik stoktaki ürünleri, bugünkü satış toplamını ve 205/55R16 ebadının güncel stok durumunu kısaca özetle.");
+                }
                 await Task.Delay(350);
                 WinFormsApp.DoEvents();
                 CaptureControlToPng(mainForm, Path.Combine(outputDir, $"{idx:00}_{mod}_light.png"));

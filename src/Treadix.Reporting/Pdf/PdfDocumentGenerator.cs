@@ -74,7 +74,7 @@ public sealed class PdfDocumentGenerator
     {
         var doc = new Document();
         doc.Info.Title = $"{model.Title} - {model.DocumentNumber}";
-        doc.Info.Author = "Treadix Enterprise ERP";
+        doc.Info.Author = "Treadix ERP";
 
         var section = doc.AddSection();
         section.PageSetup.PageFormat = PageFormat.A4;
@@ -93,7 +93,7 @@ public sealed class PdfDocumentGenerator
         meta.AddFormattedText("Tarih: ", TextFormat.Bold);
         meta.AddText($"{model.DocumentDate.ToLocalTime():dd.MM.yyyy HH:mm}    ");
         meta.AddFormattedText("Durum: ", TextFormat.Bold);
-        meta.AddText($"{model.StatusText}\n");
+        meta.AddText($"{LocalizeStatusText(model.StatusText)}\n");
         meta.AddFormattedText($"{model.CounterpartyLabel}: ", TextFormat.Bold);
         meta.AddText($"{model.CounterpartyName}    ");
         meta.AddFormattedText("Depo: ", TextFormat.Bold);
@@ -265,4 +265,13 @@ public sealed class PdfDocumentGenerator
         footer.AddText(" / ");
         footer.AddNumPagesField();
     }
+
+    private static string LocalizeStatusText(string? status) => (status ?? string.Empty).Trim() switch
+    {
+        var s when s.Equals("Confirmed", StringComparison.OrdinalIgnoreCase) => "Onaylandı",
+        var s when s.Equals("Pending", StringComparison.OrdinalIgnoreCase) => "Bekliyor",
+        var s when s.Equals("Cancelled", StringComparison.OrdinalIgnoreCase) => "İptal Edildi",
+        var s when s.Equals("Received", StringComparison.OrdinalIgnoreCase) => "Teslim Alındı",
+        var other => other
+    };
 }
