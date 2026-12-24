@@ -1,20 +1,22 @@
-# Treadix — Otomatik Test Raporu (Milestone 11 Güncel)
+# Treadix — Nihai Test Raporu (R11)
 
-- **Son Doğrulama:** 23.12.2026 (`Debug` ve `Release`, .NET 10, DevExpress 26.2.3, Ollama 0.40.15 `qwen3.5:4b`)
-- **Derleme Durumu:** `Debug` ve `Release` **0 Hata, 0 C# Kod Uyarısı** *(Haricî beklenen uyarı: `DX1000` DevExpress 26.2.3 değerlendirme sürümü bildirimi — gizlenmemiştir.)*
+- **Test Tarihi:** 24 Aralık 2026
+- **Komut:** `dotnet test Treadix.slnx --no-build -c Debug` (`TREADIX_TEST_OLLAMA=1`)
+- **Derleme Durumu:** Debug ve Release **0 Hata, 0 C# Uyarısı** (yalnızca beklenen haricî `DX1000` DevExpress değerlendirme bildirimi)
 
-## Özet Tablo (Ortam ve Test Türüne Göre Ayrı Raporlanmıştır)
+## Özet Sonuçlar
+| Durum | Sayı | Açıklama |
+|---|---:|---|
+| **PASS** | **68** | Çekirdek iş akışları, 6 akademik demo senaryosu, güvenlik/RBAC, AES-256-GCM yedekleme, 10.000 ürün performans testi, PDF/Excel, Türkçe yerelleştirme, 10 AI mock/güvenlik testi ve 2 canlı Ollama `qwen3.5:4b` testi |
+| **FAIL** | **0** | Başarısız test yok |
+| **SKIPPED** | **7** | Docker Desktop motoru bu makinede kurulu/açık olmadığından atlanan PostgreSQL 16 entegrasyon testleri (`PostgreSqlRealIntegrationTests`) |
+| **TOPLAM** | **75** | Toplam otomatik xUnit testi |
 
-| Koşum / Kategori | Başarılı (PASS) | Başarısız (FAIL) | Atlanan (SKIPPED) | Engellenen (BLOCKED) | Toplam |
-|---|---:|---:|---:|---:|---:|
-| **Çekirdek + Birim + Güvenlik + Demo + 10K + Genişletilmiş UI Servisleri** | **55** | 0 | 0 | 0 | 55 |
-| **Treadix AI Asistan (Mock / Güvenlik / RBAC / Prompt Injection / Streaming / Geçmiş)** | **10** | 0 | 0 | 0 | 10 |
-| **Treadix AI Asistan — Gerçek Yerel Ollama (`qwen3.5:4b`) Canlı Test** | **1** | 0 | 0 | 0 | 1 |
-| **Gerçek PostgreSQL 16 Paketi (`Category=PostgreSQL`)** | 0 *(Docker kapalı)* | 0 | **7** *(önceki koşumda 7/7 PASS)* | 0 | 7 |
-| **TOPLAM (23.12.2026 Koşumu)** | **66** | **0** | **7** | **0** | **73** |
+## Canlı Yapay Zekâ Doğruluk Testi (`qwen3.5:4b`, 120 Ürünlü Demo DB)
+- **Veri Doğruluğu:** `15 / 15` (%100,0)
+- **Yorum Denetimi:** `15 / 15` (%100,0 — bağlam dışı dönem karşılaştırması yok)
+- **Yanıt Süreleri:** R09 referans `3,02 sn` ort. (`1,27–8,72 sn`); R10 `2,85 sn` ort. (`1,34–9,94 sn`); R11 soğuk başlangıçlı koşum `3,68 sn` ort. (`0,95–19,45 sn`). Ayrıntılar: `docs/CHATBOT_ACCURACY_REPORT.md`.
 
-> **Dürüst Raporlama İlkesi:** Çalıştırılmayan hiçbir test `PASS` olarak raporlanmaz. PostgreSQL 16 testleri Docker Engine kapalıyken `SKIPPED` olarak raporlanır; gerçek Ollama `qwen3.5:4b` testi `TREADIX_TEST_OLLAMA=1` ile canlı çalıştırılmış ve 12 saniyede gerçek Türkçe stok cevabı dönerek `PASS` olmuştur.
-
-## Yeni Eklenen Test Kapsamları (Milestone 11)
-- **`AiAssistantTests` (10 Mock/Güvenlik + 1 Gerçek Ollama Canlı Test):** Boş mesaj reddi, >4000 karakter sınırı, 4 farklı prompt injection / SQL yazma engeli (`DROP TABLE`, `şifreleri ver`, `ignore previous instructions`, `bakiyeyi sıfırla`), yetkisiz rol (`RestrictedSession`) finans/stok erişim engeli, gerçek deterministik stok/ebat (`205/55R16`) ve satış bağlamı, NDJSON streaming + `CancellationToken` iptali, çevrimdışı Ollama & 404 eksik model hata yönetimi, `ChatHistoryRepository` JSON kalıcılığı, gerçek `qwen3.5:4b` yanıtı.
-- **`ExtendedUiServicesTests` (4 Test):** `DashboardService.GetExtendedAnalyticsAsync` (aylık satış, müşteri alacakları, depo stok dağılımı, marka satışları — bu test sırasında EF Core SQLite `GroupBy` çeviri hatası yakalanıp düzeltildi), `ProductCatalogService.DeleteOrDeactivateAsync` (geçmişli üründe güvenli pasifleştirme), `AuthAndRbacService.ChangeOwnPasswordAsync`, logolu ve sayfa numaralı PDF doğrulaması.
+## Kurulum ve Kaldırma Doğrulaması (Inno Setup 6)
+- `TreadixSetup-1.0.0.exe` (64,5 MB) izole test dizinine sessiz kurulum: **PASS** (`Treadix.Desktop.DevExpress.exe` ve `unins000.exe` oluştu).
+- `unins000.exe` Türkçe kaldırma yardımcısı ve sessiz kaldırma: **PASS** (kurulum dosyaları temizlendi).

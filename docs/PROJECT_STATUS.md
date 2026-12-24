@@ -1,24 +1,19 @@
-# Treadix — Proje Durumu (Milestone 05 Doğrulandı — Çekirdek Kapatmaya Hazır)
+# Treadix — Proje Durum Raporu (R11 Nihai Kapanış)
 
-- **Son Güncelleme:** 20.12.2026
-- **Kapsam:** Fırat Üniversitesi Yazılım Mühendisliği 2. sınıf dersi akademik masaüstü projesi (Hedef arayüz: DevExpress WinForms, .NET 10 LTS, 0 TL bütçe)
-- **GitHub Deposu:** `https://github.com/Cihanak1/Treadix-Desktop` (Private — tüm commit geçmişi doğal Türkçe)
-- **DevExpress Hazırlık Durumu:** Kurulum ve kullanım izni bekleniyor. 11 ekranın tamamı için bileşen listesi, servis bağlantıları, etkileşim akışları, doğrulama kuralları, standart hata mesajları, kısayollar, grid kolonları ve kabul kriterleri `docs/DEVEXPRESS_UI_BLUEPRINT.md` içinde tamamlandı.
-- **Gerçek PostgreSQL 16 Doğrulaması:** Docker Desktop (`29.8.1`) ve izole `scripts/docker-compose.test.yml` (`127.0.0.1:5439`, yalnızca localhost, `tmpfs`) üzerinde **7 / 7 PostgreSQL 16 testi** başarıyla geçti; test sonunda yalnızca Treadix test konteyneri temizlendi.
-- **Derleme Durumu:** `Debug` ve `Release` **0 Uyarı, 0 Hata**
-- **Test Durumu:** Toplam **58 / 58 gerçek test başarılı** (**7 / 7** gerçek PostgreSQL 16 + **51 / 51** SQLite/Birim/Güvenlik/Demo/10K). PostgreSQL kapalıyken **51 Başarılı, 0 Başarısız, 7 Atlanan** (sıfır sahte PASS).
-- **Çekirdek Kapanış Kararı:** **Çekirdek geliştirme (UI hariç) kapatılabilir durumdadır.** Bundan sonraki ana aşama, geçerli DevExpress WinForms kurulumu/izni sağlandığında `Treadix.Desktop.DevExpress` arayüzünün geliştirilmesidir.
+- **Son Güncelleme:** 24 Aralık 2026
+- **Hedef Sürüm:** `v1.0.0-akademik-teslim`
+- **Sunum Tarihi:** 30 Aralık 2026 — Fırat Üniversitesi YMH219 Nesne Tabanlı Programlama
+- **Platform:** C# / .NET 10 LTS + DevExpress WinForms 26.2.3 + PostgreSQL 16 / SQLite + Yerel Ollama (`qwen3.5:4b`)
 
-## Ağırlıklı İlerleme Tablosu
+## Tamamlanan Modüller ve Teslim Bileşenleri
+1. **Çekirdek Mimari (9 Proje, 23 Tablo):** `Domain`, `Application`, `Infrastructure`, `AI`, `Reporting`, `Hardware`, `Backup`, `Security`, `Desktop.DevExpress`.
+2. **DevExpress WinForms Arayüzü (13 Modül + LoginForm + Düzenleme Diyalogları):** `FluentDesignForm`, `AccordionControl`, `NavigationFrame`, `WXI` / `WXI Darkness` tema, resmî Türkçe `GridLocalizer` ve `Localizer` yerelleştirmesi.
+3. **Zengin Akademik Demo Ortamı:** 120 lastik ürünü, 12 marka, 4 depo, 30 müşteri, 15 tedarikçi, 260 satış, 85 alış, 32 transfer ve 16 fiziksel sayım (`treadix_academic_demo_v2.db`).
+4. **Treadix AI Asistan:** Yerel Ollama `qwen3.5:4b`, salt okunur RBAC veri erişimi, prompt injection koruması, 15/15 (%100,0) veri ve yorum doğrulaması.
+5. **Gerçek Kurulum Paketi:** Inno Setup 6 ile üretilen `TreadixSetup-1.0.0.exe` (64,5 MB), sessiz kurulum ve `unins000.exe` temiz kaldırma doğrulandı.
+6. **Akademik Dokümantasyon:** 28 sayfalık görsel doğrulamalı DOCX + PDF raporu (gerçek İçindekiler sayfa numaraları ve `Sayfa X / 28` altbilgisi), 9 yüksek çözünürlüklü Türkçe diyagram, 65 soruluk sunum rehberi, `DEVEXPRESS_CALISMA_REHBERI.md` ve `TREADIX_IC_MIMARI_CALISMA_REHBERI.md`.
 
-| Çalışma Alanı | Ağırlık | Tamamlanma | Ağırlıklı Puan |
-|---|---:|---:|---:|
-| 1. Kaynak kurtarma, 29 özellik matrisi, DevExpress 11 ekran planı ve sunum senaryoları | %5 | %100 | %5,0 |
-| 2. Domain modelleri, ayrıştırıcılar ve finansal kurallar | %10 | %100 | %10,0 |
-| 3. Veritabanı, EF Core/Npgsql/SQLite, gerçek PostgreSQL 16 doğrulaması ve demo verisi | %15 | %100 | %15,0 |
-| 4. UI'dan bağımsız tüm CRUD, belge, cari bakiye senkronizasyonu, tahsilat/ödeme, kâr/maliyet, RBAC ve aktarım servisleri | %20 | %100 | %20,0 |
-| 5. Güvenlik, lisans, bütünlük ve regresyon korumaları | %8 | %98 | %7,84 |
-| 6. Donanım, PDF (ticari + stok), Excel/CSV ve şifreli yedekleme motorları | %12 | %96 | %11,52 |
-| 7. Nihai DevExpress WinForms arayüzü (`Treadix.Desktop.DevExpress`) | %20 | %0 *(kurulum/izin bekleniyor)* | %0,0 |
-| 8. Otomatik testler (58 test: 7 PG + 51 Çekirdek), 10K performans ölçümleri ve 6 demo senaryosu doğrulaması | %10 | %98 | %9,8 |
-| **TOPLAM AĞIRLIKLI TAMAMLANMA** | **%100** | — | **%79,16** *(UI hariç çekirdek: **%98,95**)* |
+## Açık / Ortam Bağımlı Maddeler
+- **Docker / PostgreSQL 16 (7 Test):** Bu makinede Docker Desktop motoru kurulu olmadığı için 7 PostgreSQL entegrasyon testi son koşumda `SKIPPED` olarak raporlanmıştır (Docker ortamında 7/7 doğrulandığı önceki aşamada kayıtlıdır).
+- **Fiziksel Donanım:** Termal yazıcı ve USB barkod okuyucu canlı donanım testi fiziksel cihaz erişimine bağlıdır.
+- **DevExpress Lisansı:** Proje yerel DevExpress 26.2.3 değerlendirme sürümü ile derlenmektedir; ticari dağıtım için lisans gereklidir.

@@ -1,18 +1,16 @@
-# Treadix — Performans ve Ölçüm Raporu (23.12.2026)
+# Treadix — Performans Ölçüm Raporu (R11)
 
-## 1. 10.000+ Ürün Kataloğu Performans Ölçümleri (`Synthetic10KBenchmarkTests`)
-- **Veri Kümesi:** 10.006 ürün (SQLite in-memory / `ProductCatalogService.SearchAsync`, `AsNoTracking` + DB sayfalama)
-- **Sayfalama (50 kayıt/sayfa):** `149 ms` (Hedef: `< 250 ms` — **PASS**)
-- **Akıllı Lastik Ebat Arama (`205/55R16`):** `58 ms` (**PASS**)
-- **Çoklu Barkod Arama:** `66 ms` (**PASS**)
+- **Ölçüm Ortamı:** Windows 11 (x64), .NET 10 LTS, SQLite (`Microsoft.Data.Sqlite`), Yerel Ollama (`qwen3.5:4b`)
+- **Test Sınıfı:** `tests/Treadix.Tests/Performance/Synthetic10KBenchmarkTests.cs` ve `tests/Treadix.Tests/AI/AiAccuracyBenchmarkTests.cs`
 
-## 2. Yerel Yapay Zekâ (`qwen3.5:4b`) Performans ve Doğruluk Ölçümleri (`AiAccuracyBenchmarkTests`)
-- **Test Kapsamı:** 15 farklı gerçek Treadix iş sorusu (çevrimdışı, `http://localhost:11434`)
-- **Doğruluk Skoru:** **15 / 15 (%100,0)** (halüsinasyon testi dahil)
-- **Ortalama Yanıt Süresi:** **2,52 saniye**
-- **En Hızlı / En Yavaş Yanıt:** `1,70 sn` / `5,52 sn`
+## 1. 10.000 Ürünlü Katalog Performans Sonuçları
+| İşlem | Ölçülen Süre | Hedef | Durum |
+|---|---:|---:|---|
+| 10.006 üründe sayfalanmış listeleme (50 kayıt/sayfa, `AsNoTracking`) | **149 ms** | `< 250 ms` | **PASS** |
+| Lastik ebadı ile arama (`205/55R16`) | **58 ms** | `< 250 ms` | **PASS** |
+| Barkod ile doğrudan ürün arama | **66 ms** | `< 250 ms` | **PASS** |
 
-## 3. Derleme ve Test Süreleri
-- **Tam Solution Release Derlemesi (11 proje):** `~7–28 sn` (0 Hata, 0 C# Kodu Uyarısı)
-- **Otomatik xUnit Test Paketi (65 çekirdek + AI mock test):** `~9 sn`
-- **Tam 67 Test + 15 Soruluk Canlı Ollama Benchmark:** `~40 sn`
+## 2. Yerel Yapay Zekâ (`qwen3.5:4b`) Yanıt Süreleri (15 Soru)
+- **R09 Referans (sıcak model):** Ortalama `3,02 sn` (en hızlı `1,27 sn`, en yavaş `8,72 sn`)
+- **R10 Koşumu (sıcak model):** Ortalama `2,85 sn` (en hızlı `1,34 sn`, en yavaş `9,94 sn`)
+- **R11 Koşumu (ilk soru soğuk yükleme):** Ortalama `3,68 sn` (en hızlı `0,95 sn`, en yavaş ilk yükleme `19,45 sn`)
