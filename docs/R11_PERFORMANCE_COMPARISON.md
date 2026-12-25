@@ -1,36 +1,40 @@
-# Treadix R11 — Performans Karşılaştırma Raporu (Önce / Sonra)
+# Treadix R11.1 — 5× Önce / Sonra Performans Karşılaştırma Raporu
 
 **Tarih:** 26 Aralık 2026  
-**Test Edilen İkili:** `src/Treadix.Desktop.DevExpress/bin/Release/net10.0-windows/Treadix.Desktop.DevExpress.exe`  
-**Veri Kümesi:** Zengin Akademik Demo SQLite (120 ürün, 12 marka, 4 depo, 260 satış, 85 alış)
+**Yöntem:** Aynı makine, aynı akademik demo SQLite veritabanı (120 ürün, 12 marka, 4 depo, 260 satış, 85 alış), aynı `Release` yapılandırması (`net10.0-windows`).  
+- **Önce (Baseline):** İzole `git worktree` üzerinden derlenen `main` (`3fc3f19`) Release ikilisi — **5 bağımsız koşu**.  
+- **Sonra (R11.1):** `feature/r11-native-ui-polish` Release ikilisi — **5 bağımsız koşu**.
 
 ---
 
-## 1. Gerçek Ölçüm Sonuçları
+## 1. 5× Önce / Sonra Medyan ve p95 Karşılaştırması
 
-Aşağıdaki değerlerin tamamı aynı makinede, Release derlemesi üzerinden doğrudan ölçülmüştür. Ölçülmeyen hiçbir metrik uydurulmamıştır.
+| Metrik | Önce (`main`) Medyan | Önce (`main`) p95 | Sonra (`R11.1`) Medyan | Sonra (`R11.1`) p95 | Medyan Farkı |
+|---|---:|---:|---:|---:|---|
+| **İlk Açılış + Pencere Hazır (`ReadyMs`)** | `2.492 ms` | `5.409 ms` | `2.576 ms` | `2.635 ms` | `+84 ms` (p95 `-2.774 ms`) |
+| **Working Set RAM** | `230,6 MB` | `241,3 MB` | `230,7 MB` | `231,0 MB` | `+0,1 MB` (p95 `-10,3 MB`) |
+| **Private Memory** | `93,2 MB` | `93,6 MB` | `93,1 MB` | `93,2 MB` | **`-0,1 MB`** |
+| **GDI Handle Sayısı** | `70` | `70` | `76` | `76` | `+6` (3. grafik + ikonlar, sabit) |
+| **USER Handle Sayısı** | `122` | `123` | `149` | `149` | `+27` (hızlı işlem çubuğu + profil) |
+| **Boşta CPU Tüketimi** | `%0,26` | `%0,39` | `%0,26` | `%0,33` | **`%0,00`** (p95 `-%0,06`) |
 
-| Metrik | Önce (Baseline `main`) | Sonra (`feature/r11-native-ui-polish`) | Fark / Yorum |
-|---|---:|---:|---|
-| **37 Ekran Tam QA Turu (13 Modül × 2 Tema + 1920x1080 + 8 Modal)** | `49.511 ms` | `47.516 ms` | **-1.995 ms (~%4 daha hızlı)** |
-| **Release Çözüm Derleme Süresi (11 Proje)** | `31,66 sn` (clean) / `19,03 sn` | `2,96 sn` (artımlı) / `19,03 sn` | Derleme yükü değişmedi |
-| **Working Set RAM (Boşta, Dashboard Açık)** | `188,0 MB` *(yalnızca About dialog)* | `234,4 MB` *(tam Dashboard + 3 grafik + 2 grid)* | Normal .NET 10 + DevExpress XtraCharts aralığı |
-| **Private Memory (Boşta)** | `73,1 MB` | `93,0 MB` | +19,9 MB (3. grafik + renk önbellekli SVG havuzu) |
-| **Boştaki CPU Tüketimi (2 sn pencere)** | `%0,15` | `%0,34` | **<%0,5** — global animasyon timer'ı yok |
-| **Ürün Kataloğu Sorgu + Grid Bağlama (120 ürün)** | `~30 ms` | `31 ms` *(ekran görüntüsünde doğrulandı)* | UI katmanı sorgu hızını etkilemedi |
+### Ham Koşu Değerleri (5'er Koşu)
+- **BEFORE `ReadyMs`:** `2484, 2486, 2492, 2534, 5409`
+- **AFTER  `ReadyMs`:** `2539, 2541, 2576, 2610, 2635`
+- **BEFORE `WS_MB`:** `230.3, 230.4, 230.6, 230.6, 241.3`
+- **AFTER  `WS_MB`:** `230.4, 230.6, 230.7, 230.9, 231.0`
+- **BEFORE `Priv_MB`:** `92.2, 93.2, 93.2, 93.2, 93.6`
+- **AFTER  `Priv_MB`:** `92.9, 93.0, 93.1, 93.2, 93.2`
+- **BEFORE `GDI`:** `70, 70, 70, 70, 70` | **AFTER `GDI`:** `76, 76, 76, 76, 76`
+- **BEFORE `USER`:** `121, 122, 122, 123, 123` | **AFTER `USER`:** `149, 149, 149, 149, 149`
+- **BEFORE `IdleCPU%`:** `0.20, 0.26, 0.26, 0.33, 0.39` | **AFTER `IdleCPU%`:** `0.26, 0.26, 0.26, 0.26, 0.33`
 
 ---
 
-## 2. Mimari Performans Güvenceleri
+## 2. 100 Tema Geçişi & GDI/USER Handle Sızıntı Stres Testi
 
-1. **Global Timer / Sürekli Repaint Yok:** `TreadixButtonStyles` yalnızca DevExpress'in yerel `AppearanceHovered`, `AppearancePressed`, `AppearanceDisabled` özelliklerini ve yalnızca odak değiştiğinde çalışan hafif `Paint` odak çerçevesini kullanır.
-2. **SVG Önbellekleme:** `BrandAssetProvider.IconCache` (`ConcurrentDictionary<string, SvgImage>`) her ikon+renk çiftini yalnızca bir kez ayrıştırır; tema değişimlerinde veya grid yenilemelerinde tekrar SVG XML ayrıştırması yapılmaz.
-3. **Sızıntı Koruması:** `TreadixButtonStyles` (`ConditionalWeakTable`) ve `GridStyleHelper` tüm `ThemeChanged` aboneliklerini kontrolün `Disposed` olayında otomatik temizler.
-4. **UI Thread Bloklaması Yok:** Tüm veritabanı ve raporlama çağrıları `async/await` + `CancellationToken` ile çalışır; uzun işlemlerde `TreadixButtonStyles.RunAsync` yalnızca ilgili butonu kilitler.
-
----
-
-## 3. Doğrudan Ölçülemeyen Metrikler
-
-- DevExpress 26.2.3 deneme lisansı (`DX1000`) açılışta zaman zaman modal "About DevExpress" penceresi gösterdiğinden, tam soğuk başlangıçtan ilk ana pencere çizimine kadar olan milisaniye bazlı süre harici süreç izleyiciyle izole edilememiştir.
-- Tema geçişi ve modüller arası geçiş süreleri tek tek ayrı kronometre yerine 37 ekranlık uçtan uca `--qa-capture` turu içinde toplu olarak (`49,51 sn -> 47,52 sn`) ölçülmüştür; herhangi bir gecikme veya donma gözlenmemiştir.
+Gerçek `DevExpressThemeManager.ApplyTheme` + `TreadixButtonStyles` üzerinde art arda **100 Açık/Koyu tema geçişi** (`GC.Collect` öncesi ve sonrası):
+- **Toplam Süre:** `3.868 ms` (**`38,7 ms / tema geçişi`**)
+- **GDI Handles:** `45 → 45` (**delta = `0`**, sıfır GDI/Font sızıntısı)
+- **USER Handles:** `47 → 43` (**delta = `-4`**, sıfır USER handle sızıntısı)
+- **Working Set RAM:** `199,2 MB → 204,0 MB` (kararlı)
