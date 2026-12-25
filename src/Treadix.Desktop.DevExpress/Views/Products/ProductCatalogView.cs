@@ -45,17 +45,18 @@ public sealed class ProductCatalogView : BaseModuleControl
         var cmdRow = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 38, WrapContents = false, BackColor = Color.Transparent };
         var filterRow = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 38, WrapContents = false, BackColor = Color.Transparent };
 
-        cmdRow.Controls.Add(GridStyleHelper.CreateToolbarButton("Yeni Ürün", (_, _) => OnNewRequested(), primary: true, width: 108));
-        cmdRow.Controls.Add(GridStyleHelper.CreateToolbarButton("Düzenle", (_, _) => OnEditRequested(), width: 92));
-        cmdRow.Controls.Add(GridStyleHelper.CreateToolbarButton("Sil / Pasifleştir", (_, _) => OnDeleteRequested(), width: 122));
-        cmdRow.Controls.Add(GridStyleHelper.CreateToolbarButton("Stok Analitiği", async (_, _) => await ShowSelectedAnalyticsAsync(), width: 112));
-        cmdRow.Controls.Add(GridStyleHelper.CreateToolbarButton("Excel İçe Aktar", async (_, _) => await ImportExcelAsync(), width: 124));
-        cmdRow.Controls.Add(GridStyleHelper.CreateToolbarButton("Excel Dışa Aktar", async (_, _) => await ExportExcelAsync(), width: 126));
+        cmdRow.Controls.Add(TreadixButtonStyles.CreateButton("Yeni Ürün", ButtonVariant.Primary, (_, _) => OnNewRequested(), "plus", 118, "Kataloğa yeni lastik ekle (Ctrl+N)"));
+        cmdRow.Controls.Add(TreadixButtonStyles.CreateButton("Düzenle", ButtonVariant.Secondary, (_, _) => OnEditRequested(), "edit", 102, "Seçili ürünü düzenle (Ctrl+E)"));
+        cmdRow.Controls.Add(TreadixButtonStyles.CreateButton("Sil / Pasifleştir", ButtonVariant.Danger, (_, _) => OnDeleteRequested(), "trash", 136, "Seçili ürünü sil veya pasife al"));
+        cmdRow.Controls.Add(TreadixButtonStyles.CreateButton("Stok Analitiği", ButtonVariant.Secondary, async (s, _) => await TreadixButtonStyles.RunAsync((SimpleButton)s!, ShowSelectedAnalyticsAsync, "Yükleniyor...", false), "chart", 126, "Seçili ürünün depo dağılımı ve satış özeti"));
+        cmdRow.Controls.Add(TreadixButtonStyles.CreateButton("Excel İçe Aktar", ButtonVariant.Secondary, async (s, _) => await TreadixButtonStyles.RunAsync((SimpleButton)s!, ImportExcelAsync, "Aktarılıyor..."), "upload", 134, "Excel dosyasından toplu ürün aktar"));
+        cmdRow.Controls.Add(TreadixButtonStyles.CreateButton("Excel Dışa Aktar", ButtonVariant.Secondary, async (s, _) => await TreadixButtonStyles.RunAsync((SimpleButton)s!, ExportExcelAsync, "Hazırlanıyor..."), "excel", 138, "Filtrelenen ürün listesini Excel olarak dışa aktar"));
 
         _txtSearch.Width = 240;
-        _txtSearch.Height = 30;
+        _txtSearch.Height = 32;
         _txtSearch.Properties.NullValuePrompt = "SKU, ebat (205/55R16), barkod ara...";
         _txtSearch.Properties.NullValuePromptShowForEmptyValue = true;
+        GridStyleHelper.StyleEditor(_txtSearch, "SKU, ebat (205/55R16, 2055516) veya barkod yazıp Enter'a basın");
         _txtSearch.KeyDown += async (_, e) =>
         {
             if (e.KeyCode == Keys.Enter)
@@ -70,12 +71,14 @@ public sealed class ProductCatalogView : BaseModuleControl
         _cmbBrand.Properties.NullText = "Tüm Markalar";
         _cmbBrand.Properties.DisplayMember = "Name";
         _cmbBrand.Properties.ValueMember = "Id";
+        GridStyleHelper.StyleEditor(_cmbBrand, "Markaya göre filtrele");
         _cmbBrand.EditValueChanged += async (_, _) => { _currentPage = 1; await RefreshDataAsync(); };
 
         _cmbSeason.Width = 136;
         _cmbSeason.Properties.NullText = "Tüm Mevsimler";
         _cmbSeason.Properties.DisplayMember = "Name";
         _cmbSeason.Properties.ValueMember = "Id";
+        GridStyleHelper.StyleEditor(_cmbSeason, "Mevsime göre filtrele");
         _cmbSeason.EditValueChanged += async (_, _) => { _currentPage = 1; await RefreshDataAsync(); };
 
         _chkCriticalOnly.Properties.AutoWidth = true;
@@ -87,14 +90,19 @@ public sealed class ProductCatalogView : BaseModuleControl
         filterRow.Controls.Add(_cmbBrand);
         filterRow.Controls.Add(_cmbSeason);
         filterRow.Controls.Add(_chkCriticalOnly);
-        filterRow.Controls.Add(GridStyleHelper.CreateToolbarButton("Filtrele", async (_, _) => { _currentPage = 1; await RefreshDataAsync(); }, width: 84));
+        filterRow.Controls.Add(TreadixButtonStyles.CreateButton("Filtrele", ButtonVariant.Secondary, async (_, _) => { _currentPage = 1; await RefreshDataAsync(); }, "filter", 98, "Filtreleri uygula"));
 
         headerHost.Controls.Add(filterRow);
         headerHost.Controls.Add(cmdRow);
 
-        GridStyleHelper.ConfigureEnterpriseGrid(_grid, _view);
+        GridStyleHelper.ConfigureEnterpriseGrid(_grid, _view, editable: false, emptyText: "Arama kriterlerine uygun ürün bulunamadı.");
         _view.DoubleClick += (_, _) => OnEditRequested();
         _view.RowCellStyle += OnRowCellStyle;
+        _view.CustomColumnDisplayText += (_, e) =>
+        {
+            if (e.Column.FieldName == "Stok" && e.Value is int q && q <= 4)
+                e.DisplayText = $"! {q} · Kritik";
+        };
         _view.FocusedRowChanged += async (_, _) => await LoadSelectedProductDetailBarAsync();
 
         var detailPanel = new PanelControl { Dock = DockStyle.Bottom, Height = 44, BorderStyle = BorderStyles.Simple, Padding = new Padding(12, 8, 12, 8) };
@@ -109,16 +117,16 @@ public sealed class ProductCatalogView : BaseModuleControl
         _lblPageInfo.AutoSizeMode = LabelAutoSizeMode.Default;
         _lblPageInfo.Font = new Font("Segoe UI", 9f);
 
-        _btnNext = GridStyleHelper.CreateToolbarButton("Sonraki >", async (_, _) =>
+        _btnNext = TreadixButtonStyles.CreateButton("Sonraki >", ButtonVariant.Ghost, async (_, _) =>
         {
             if (_currentPage < _totalPages) { _currentPage++; await RefreshDataAsync(); }
-        }, width: 92);
+        }, width: 96);
         _btnNext.Dock = DockStyle.Right;
 
-        _btnPrev = GridStyleHelper.CreateToolbarButton("< Önceki", async (_, _) =>
+        _btnPrev = TreadixButtonStyles.CreateButton("< Önceki", ButtonVariant.Ghost, async (_, _) =>
         {
             if (_currentPage > 1) { _currentPage--; await RefreshDataAsync(); }
-        }, width: 92);
+        }, width: 96);
         _btnPrev.Dock = DockStyle.Right;
 
         pager.Controls.Add(_lblPageInfo);
@@ -225,20 +233,18 @@ public sealed class ProductCatalogView : BaseModuleControl
 
         if (qty <= 4 || qty < minStock)
         {
-            e.Appearance.BackColor = ThemeManager.StatusDangerBg;
-            e.Appearance.ForeColor = ThemeManager.StatusDanger;
-            e.Appearance.Font = new Font("Consolas", 9.5f, FontStyle.Bold);
+            GridStyleHelper.ApplyCriticalCellAppearance(e, isCritical: true);
         }
         else if (qty == minStock)
         {
-            e.Appearance.BackColor = ThemeManager.StatusWarningBg;
-            e.Appearance.ForeColor = ThemeManager.StatusWarning;
-            e.Appearance.Font = new Font("Consolas", 9.5f, FontStyle.Bold);
+            GridStyleHelper.ApplyCriticalCellAppearance(e, isCritical: false, isWarning: true);
         }
         else
         {
             e.Appearance.ForeColor = ThemeManager.StatusSuccess;
-            e.Appearance.Font = new Font("Consolas", 9.5f, FontStyle.Bold);
+            e.Appearance.Font = DevExpressThemeManager.MonoBoldFont;
+            e.Appearance.Options.UseForeColor = true;
+            e.Appearance.Options.UseFont = true;
         }
     }
 
