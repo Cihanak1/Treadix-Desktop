@@ -561,7 +561,7 @@ public sealed class DashboardView : BaseModuleControl
             }
             _chartBrands.Series.Add(sBrand);
             _chartBrands.Legend.Visibility = DefaultBoolean.True;
-            _chartBrands.Legend.AlignmentHorizontal = LegendAlignmentHorizontal.Right;
+            _chartBrands.Legend.AlignmentHorizontal = LegendAlignmentHorizontal.RightOutside;
             _chartBrands.Legend.AlignmentVertical = LegendAlignmentVertical.Center;
             _chartBrands.Legend.BackColor = Color.Transparent;
             _chartBrands.Legend.Border.Visibility = DefaultBoolean.False;
@@ -588,9 +588,13 @@ public sealed class DashboardView : BaseModuleControl
             }
             sWh.LabelsVisibility = DefaultBoolean.True;
             sWh.Label.TextPattern = "{V:N0}";
-            sWh.Label.TextColor = ThemeManager.TextSecondary;
+            sWh.Label.TextColor = ThemeManager.TextPrimary;
             sWh.Label.Border.Visibility = DefaultBoolean.False;
             sWh.Label.BackColor = Color.Transparent;
+            if (sWh.Label is SideBySideBarSeriesLabel barLbl)
+            {
+                barLbl.Position = BarSeriesLabelPosition.Top;
+            }
 
             _chartWarehouses.Series.Add(sWh);
             _chartWarehouses.Legend.Visibility = DefaultBoolean.False;

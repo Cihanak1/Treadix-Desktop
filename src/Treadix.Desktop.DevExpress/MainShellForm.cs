@@ -212,7 +212,7 @@ public sealed class MainShellForm : FluentDesignForm
         _topBar = new PanelControl
         {
             Dock = DockStyle.Top,
-            Height = 62,
+            Height = 68,
             BorderStyle = BorderStyles.NoBorder,
             Padding = new Padding(12, 8, 14, 8)
         };
