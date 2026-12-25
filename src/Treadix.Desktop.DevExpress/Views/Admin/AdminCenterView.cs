@@ -38,10 +38,10 @@ public sealed class AdminCenterView : BaseModuleControl
         var tabUsers = new XtraTabPage { Text = "Kullanıcı Yönetimi" };
         var uBar = GridStyleHelper.CreateToolbarPanel(48);
         var uFlow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
-        uFlow.Controls.Add(GridStyleHelper.CreateToolbarButton("Yeni Kullanıcı", async (_, _) => await CreateUserAsync(), primary: true, width: 118));
-        uFlow.Controls.Add(GridStyleHelper.CreateToolbarButton("Şifre Sıfırla", async (_, _) => await ResetSelectedPasswordAsync(), width: 112));
-        uFlow.Controls.Add(GridStyleHelper.CreateToolbarButton("Aktif / Pasif", async (_, _) => await ToggleSelectedUserActiveAsync(), width: 112));
-        uFlow.Controls.Add(GridStyleHelper.CreateToolbarButton("Yenile", async (_, _) => await RefreshDataAsync(), width: 80));
+        uFlow.Controls.Add(TreadixButtonStyles.CreateButton("Yeni Kullanıcı", ButtonVariant.Primary, async (_, _) => await CreateUserAsync(), "plus", 128, "Yeni sistem kullanıcısı oluştur"));
+        uFlow.Controls.Add(TreadixButtonStyles.CreateButton("Şifre Sıfırla", ButtonVariant.Secondary, async (_, _) => await ResetSelectedPasswordAsync(), "lock", 122, "Seçili kullanıcının şifresini sıfırla"));
+        uFlow.Controls.Add(TreadixButtonStyles.CreateButton("Aktif / Pasif", ButtonVariant.Danger, async (_, _) => await ToggleSelectedUserActiveAsync(), "admin", 122, "Seçili kullanıcıyı aktif veya pasif yap"));
+        uFlow.Controls.Add(TreadixButtonStyles.CreateButton("Yenile", ButtonVariant.Ghost, async (_, _) => await RefreshDataAsync(), "refresh", 92, "Kullanıcı listesini yenile"));
         uBar.Controls.Add(uFlow);
 
         GridStyleHelper.ConfigureEnterpriseGrid(_gridUsers, _viewUsers);
@@ -61,8 +61,8 @@ public sealed class AdminCenterView : BaseModuleControl
         _cmbRole.EditValueChanged += async (_, _) => await LoadSelectedRolePermissionsAsync();
         rFlow.Controls.Add(new LabelControl { Text = "Rol:", Margin = new Padding(0, 7, 6, 0) });
         rFlow.Controls.Add(_cmbRole);
-        rFlow.Controls.Add(GridStyleHelper.CreateToolbarButton("Yetkileri Kaydet", async (_, _) => await SaveRolePermissionsAsync(), primary: true, width: 130));
-        rFlow.Controls.Add(GridStyleHelper.CreateToolbarButton("Yeni Rol", async (_, _) => await CreateRoleAsync(), width: 92));
+        rFlow.Controls.Add(TreadixButtonStyles.CreateButton("Yetkileri Kaydet", ButtonVariant.Primary, async (s, _) => await TreadixButtonStyles.RunAsync((SimpleButton)s!, SaveRolePermissionsAsync, "Kaydediliyor..."), "save", 142, "Seçili rolün yetkilerini kaydet"));
+        rFlow.Controls.Add(TreadixButtonStyles.CreateButton("Yeni Rol", ButtonVariant.Secondary, async (_, _) => await CreateRoleAsync(), "plus", 104, "Yeni rol oluştur"));
         rBar.Controls.Add(rFlow);
 
         _chkPermissions.Dock = DockStyle.Fill;
@@ -89,8 +89,8 @@ public sealed class AdminCenterView : BaseModuleControl
         _txtBackupPass.Properties.NullValuePromptShowForEmptyValue = true;
         bFlow.Controls.Add(new LabelControl { Text = "Yedek Parolası:", Margin = new Padding(0, 7, 6, 0) });
         bFlow.Controls.Add(_txtBackupPass);
-        bFlow.Controls.Add(GridStyleHelper.CreateToolbarButton("Yedek Al", async (_, _) => await CreateBackupAsync(), primary: true, width: 108));
-        bFlow.Controls.Add(GridStyleHelper.CreateToolbarButton("Yedek Doğrula / Geri Yükle", async (_, _) => await VerifyRestoreBackupAsync(), width: 186));
+        bFlow.Controls.Add(TreadixButtonStyles.CreateButton("Yedek Al", ButtonVariant.Primary, async (s, _) => await TreadixButtonStyles.RunAsync((SimpleButton)s!, CreateBackupAsync, "Yedekleniyor..."), "download", 118, "AES-256-GCM şifreli veritabanı yedeği oluştur"));
+        bFlow.Controls.Add(TreadixButtonStyles.CreateButton("Yedek Doğrula / Geri Yükle", ButtonVariant.Secondary, async (s, _) => await TreadixButtonStyles.RunAsync((SimpleButton)s!, VerifyRestoreBackupAsync, "Doğrulanıyor..."), "upload", 204, "Mevcut .treadixbak arşivini SHA-256 ile doğrula"));
         bBar.Controls.Add(bFlow);
 
         _txtBackupLog.Dock = DockStyle.Fill;

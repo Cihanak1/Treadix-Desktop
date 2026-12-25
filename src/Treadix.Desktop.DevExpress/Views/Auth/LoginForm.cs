@@ -81,6 +81,7 @@ public sealed class LoginForm : XtraForm
         _txtUsername.Text = preferences.Current.DemoMode ? "admin" : string.Empty;
         _txtUsername.Properties.NullValuePrompt = "Kullanıcı adınızı girin...";
         _txtUsername.Properties.NullValuePromptShowForEmptyValue = true;
+        GridStyleHelper.StyleEditor(_txtUsername, "Kullanıcı adınızı girin");
 
         var lblPass = new LabelControl { Text = "Şifre", Font = DevExpressThemeManager.UiLabelFont, Location = new Point(36, 178) };
         _txtPassword.Location = new Point(36, 200);
@@ -93,6 +94,7 @@ public sealed class LoginForm : XtraForm
         _txtPassword.Properties.Buttons[0].Kind = ButtonPredefines.Glyph;
         _txtPassword.Properties.Buttons[0].Caption = "Göster";
         _txtPassword.Properties.Buttons[0].Width = 58;
+        GridStyleHelper.StyleEditor(_txtPassword, "Parolanızı girin");
         _txtPassword.ButtonClick += (_, _) => TogglePasswordVisibility();
 
         _lblError.Location = new Point(36, 242);
@@ -102,7 +104,8 @@ public sealed class LoginForm : XtraForm
         _lblError.Font = new Font("Segoe UI", 8.8f, FontStyle.Bold);
         _lblError.Text = string.Empty;
 
-        _btnLogin = GridStyleHelper.CreateToolbarButton("Giriş Yap", async (_, _) => await TryLoginAsync(), primary: true, width: 372);
+        _btnLogin = TreadixButtonStyles.CreateButton("Giriş Yap", ButtonVariant.Primary, async (s, _) =>
+            await TreadixButtonStyles.RunAsync((SimpleButton)s!, TryLoginAsync, "Doğrulanıyor...", false), "check", 372, "Treadix oturumunu başlat (Enter)");
         _btnLogin.Location = new Point(36, 274);
         _btnLogin.Height = 40;
         _btnLogin.Appearance.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
