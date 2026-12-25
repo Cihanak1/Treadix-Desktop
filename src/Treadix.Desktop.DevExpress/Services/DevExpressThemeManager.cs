@@ -6,44 +6,98 @@ using DevExpress.XtraEditors;
 
 namespace Treadix.Desktop.DevExpress.Services;
 
+/// <summary>
+/// Treadix B (Automotive Operations) + WXI / WXI Darkness ortak tema ve renk token yöneticisi.
+/// Tüm modüller, butonlar, tablolar ve grafikler renklerini bu tek kaynaktan alır.
+/// </summary>
 public sealed class DevExpressThemeManager
 {
     private readonly UserPreferencesStore _preferences;
 
+    public static DevExpressThemeManager? Current { get; private set; }
+
     public bool IsDark { get; private set; }
     public event EventHandler<bool>? ThemeChanged;
 
-    // Treadix Design System Color Tokens (WCAG AA contrast verified for Light & Dark)
-    public Color AccentPrimary => IsDark ? Color.FromArgb(16, 185, 129) : Color.FromArgb(13, 122, 95);
-    public Color AccentSoftBg => IsDark ? Color.FromArgb(14, 46, 38) : Color.FromArgb(232, 245, 240);
-    public Color SurfaceCanvas => IsDark ? Color.FromArgb(24, 27, 32) : Color.FromArgb(243, 245, 248);
-    public Color SurfacePanel => IsDark ? Color.FromArgb(32, 36, 43) : Color.White;
-    public Color SurfaceSubtle => IsDark ? Color.FromArgb(40, 46, 56) : Color.FromArgb(237, 240, 245);
-    public Color BorderDefault => IsDark ? Color.FromArgb(58, 66, 78) : Color.FromArgb(214, 220, 229);
-    public Color TextPrimary => IsDark ? Color.FromArgb(245, 248, 252) : Color.FromArgb(17, 24, 39);
-    public Color TextSecondary => IsDark ? Color.FromArgb(212, 222, 234) : Color.FromArgb(71, 85, 105);
-    public Color TextMuted => IsDark ? Color.FromArgb(176, 188, 204) : Color.FromArgb(92, 108, 128);
+    // ── B — Automotive Operations Yüzeyler ──────────────────────────────
+    public Color SurfaceCanvas => IsDark ? Color.FromArgb(17, 24, 32) : Color.FromArgb(242, 244, 247);      // #111820 / #F2F4F7
+    public Color SurfacePanel => IsDark ? Color.FromArgb(28, 38, 50) : Color.White;                          // #1C2632 / #FFFFFF
+    public Color SurfaceSubtle => IsDark ? Color.FromArgb(34, 46, 60) : Color.FromArgb(247, 248, 250);       // #222E3C / #F7F8FA
+    public Color BorderDefault => IsDark ? Color.FromArgb(51, 65, 81) : Color.FromArgb(223, 228, 234);       // #334151 / #DFE4EA
+    public Color EditorBorder => IsDark ? Color.FromArgb(70, 86, 106) : Color.FromArgb(203, 210, 219);       // #46566A / #CBD2DB
 
-    public Color StatusSuccess => IsDark ? Color.FromArgb(74, 222, 128) : Color.FromArgb(21, 128, 61);
-    public Color StatusSuccessBg => IsDark ? Color.FromArgb(16, 56, 36) : Color.FromArgb(220, 252, 231);
-    public Color StatusWarning => IsDark ? Color.FromArgb(251, 191, 36) : Color.FromArgb(180, 83, 9);
-    public Color StatusWarningBg => IsDark ? Color.FromArgb(66, 42, 12) : Color.FromArgb(254, 243, 199);
-    public Color StatusDanger => IsDark ? Color.FromArgb(252, 165, 165) : Color.FromArgb(185, 28, 28);
-    public Color StatusDangerBg => IsDark ? Color.FromArgb(72, 24, 28) : Color.FromArgb(254, 226, 226);
-    public Color StatusInfo => IsDark ? Color.FromArgb(96, 165, 250) : Color.FromArgb(29, 78, 216);
-    public Color StatusInfoBg => IsDark ? Color.FromArgb(22, 42, 76) : Color.FromArgb(219, 234, 254);
+    // ── Kalıcı Antrasit Sol Navigasyon Rayı ─────────────────────────────
+    public Color RailBackground => IsDark ? Color.FromArgb(17, 25, 35) : Color.FromArgb(25, 36, 49);         // #111923 / #192431
+    public Color RailSurface => IsDark ? Color.FromArgb(23, 33, 46) : Color.FromArgb(32, 46, 63);            // #17212E / #202E3F
+    public Color RailHover => IsDark ? Color.FromArgb(30, 43, 59) : Color.FromArgb(38, 54, 73);              // #1E2B3B / #263649
+    public Color RailSelected => IsDark ? Color.FromArgb(37, 52, 71) : Color.FromArgb(44, 62, 84);           // #253447 / #2C3E54
+    public Color RailText => Color.FromArgb(226, 234, 243);                                                  // #E2EAF3
+    public Color RailMuted => Color.FromArgb(143, 161, 181);                                                 // #8FA1B5
+    public Color RailBorder => IsDark ? Color.FromArgb(30, 41, 55) : Color.FromArgb(38, 52, 69);
 
+    // ── Metin Hiyerarşisi ───────────────────────────────────────────────
+    public Color TextPrimary => IsDark ? Color.FromArgb(238, 243, 249) : Color.FromArgb(25, 36, 52);         // #EEF3F9 / #192434
+    public Color TextSecondary => IsDark ? Color.FromArgb(199, 211, 226) : Color.FromArgb(63, 77, 94);       // #C7D3E2 / #3F4D5E
+    public Color TextMuted => IsDark ? Color.FromArgb(169, 183, 201) : Color.FromArgb(93, 107, 124);         // #A9B7C9 / #5D6B7C
+
+    // ── Ana Vurgu (Otomotiv Turuncu) & İkincil Vurgu (Turkuaz / Alış) ──
+    public Color AccentPrimary => IsDark ? Color.FromArgb(255, 139, 90) : Color.FromArgb(191, 67, 25);       // #FF8B5A / #BF4319
+    public Color AccentPrimaryHover => IsDark ? Color.FromArgb(255, 160, 118) : Color.FromArgb(168, 56, 19); // #FFA076 / #A83813
+    public Color AccentPrimaryPressed => IsDark ? Color.FromArgb(232, 115, 68) : Color.FromArgb(140, 45, 14);
+    public Color AccentPrimaryText => IsDark ? Color.FromArgb(32, 19, 12) : Color.White;
+    public Color AccentSoftBg => IsDark ? Color.FromArgb(73, 51, 44) : Color.FromArgb(255, 240, 233);        // #49332C / #FFF0E9
+
+    public Color AccentSecondary => IsDark ? Color.FromArgb(79, 197, 213) : Color.FromArgb(20, 126, 145);    // #4FC5D5 / #147E91
+    public Color AccentSecondaryHover => IsDark ? Color.FromArgb(108, 212, 226) : Color.FromArgb(15, 107, 124);
+    public Color AccentSecondaryBg => IsDark ? Color.FromArgb(22, 56, 64) : Color.FromArgb(230, 245, 248);
+
+    // ── Grafik Renkleri ─────────────────────────────────────────────────
+    public Color SalesChartColor => IsDark ? Color.FromArgb(255, 133, 80) : Color.FromArgb(232, 90, 38);     // #FF8550 / #E85A26
+    public Color PurchaseChartColor => IsDark ? Color.FromArgb(79, 197, 213) : Color.FromArgb(20, 126, 145); // #4FC5D5 / #147E91
+
+    // ── Anlamsal Durum Renkleri ─────────────────────────────────────────
+    public Color StatusSuccess => IsDark ? Color.FromArgb(102, 219, 172) : Color.FromArgb(12, 117, 78);      // #66DBAC / #0C754E
+    public Color StatusSuccessBg => IsDark ? Color.FromArgb(23, 62, 54) : Color.FromArgb(230, 246, 237);     // #173E36 / #E6F6ED
+    public Color StatusWarning => IsDark ? Color.FromArgb(255, 202, 120) : Color.FromArgb(152, 83, 18);      // #FFCA78 / #985312
+    public Color StatusWarningBg => IsDark ? Color.FromArgb(70, 56, 34) : Color.FromArgb(255, 242, 216);     // #463822 / #FFF2D8
+    public Color StatusDanger => IsDark ? Color.FromArgb(255, 146, 144) : Color.FromArgb(179, 52, 50);       // #FF9290 / #B33432
+    public Color StatusDangerBg => IsDark ? Color.FromArgb(71, 40, 46) : Color.FromArgb(252, 234, 234);      // #47282E / #FCEAEA
+    public Color StatusDangerHover => IsDark ? Color.FromArgb(92, 48, 55) : Color.FromArgb(247, 216, 216);
+    public Color StatusInfo => IsDark ? Color.FromArgb(157, 202, 255) : Color.FromArgb(22, 86, 147);         // #9DCAFF / #165693
+    public Color StatusInfoBg => IsDark ? Color.FromArgb(32, 57, 83) : Color.FromArgb(234, 243, 253);        // #203953 / #EAF3FD
+
+    // ── Etkileşim & Tablo Durumları ─────────────────────────────────────
+    public Color GridHoverBg => IsDark ? Color.FromArgb(43, 56, 72) : Color.FromArgb(240, 244, 248);         // #2B3848 / #F0F4F8
+    public Color GridSelectedBg => IsDark ? Color.FromArgb(73, 51, 44) : Color.FromArgb(255, 240, 233);      // #49332C / #FFF0E9
+    public Color FocusRingColor => IsDark ? Color.FromArgb(125, 187, 247) : Color.FromArgb(21, 114, 201);    // #7DBBF7 / #1572C9
+
+    public Color SecondaryBtnBg => IsDark ? Color.FromArgb(34, 46, 60) : Color.White;
+    public Color SecondaryBtnHoverBg => IsDark ? Color.FromArgb(45, 60, 78) : Color.FromArgb(240, 244, 248);
+    public Color SecondaryBtnPressedBg => IsDark ? Color.FromArgb(26, 36, 48) : Color.FromArgb(228, 234, 242);
+
+    public Color GhostBtnHoverBg => IsDark ? Color.FromArgb(38, 51, 67) : Color.FromArgb(233, 238, 244);
+    public Color GhostBtnPressedBg => IsDark ? Color.FromArgb(28, 39, 52) : Color.FromArgb(220, 227, 236);
+
+    // ── Tipografi (Segoe UI + Eş Genişlikli Sayısal Consolas) ──────────
     public static Font UiBodyFont => new("Segoe UI", 9.5f, FontStyle.Regular);
     public static Font UiSmallFont => new("Segoe UI", 8.5f, FontStyle.Regular);
     public static Font UiLabelFont => new("Segoe UI", 9f, FontStyle.Bold);
     public static Font UiSectionFont => new("Segoe UI", 11f, FontStyle.Bold);
-    public static Font UiTitleFont => new("Segoe UI", 15f, FontStyle.Bold);
-    public static Font UiKpiFont => new("Segoe UI", 16.5f, FontStyle.Bold);
+    public static Font UiTitleFont => new("Segoe UI", 16f, FontStyle.Bold);
+    public static Font UiKpiFont => new("Segoe UI", 17f, FontStyle.Bold);
     public static Font MonoFont => new("Consolas", 9.5f, FontStyle.Regular);
+    public static Font MonoBoldFont => new("Consolas", 9.5f, FontStyle.Bold);
+
+    public static int DpiScale(Control control, int logicalPx)
+    {
+        var dpi = control.DeviceDpi > 0 ? control.DeviceDpi : 96;
+        return (int)Math.Round(logicalPx * dpi / 96d, MidpointRounding.AwayFromZero);
+    }
 
     public DevExpressThemeManager(UserPreferencesStore preferences)
     {
         _preferences = preferences;
+        Current = this;
     }
 
     public void ApplySavedTheme()
@@ -56,7 +110,6 @@ public sealed class DevExpressThemeManager
 
     public void ApplyTheme(bool dark, bool persist = true)
     {
-        // Windows sistem koyu modunun açık tema seçimini ezmesini engelle
         WindowsFormsSettings.TrackWindowsAppMode = DefaultBoolean.False;
 
         if (dark)
