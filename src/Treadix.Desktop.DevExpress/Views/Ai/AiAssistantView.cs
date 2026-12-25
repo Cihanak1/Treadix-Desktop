@@ -321,10 +321,16 @@ public sealed partial class AiAssistantView : BaseModuleControl
         var sb = new StringBuilder();
         try
         {
+            if (Session.CurrentUser is null)
+            {
+                assistantMsg.Content = "Yetkisiz erişim: Aktif kullanıcı oturumu bulunamadı. Lütfen yeniden oturum açın.";
+                RenderAllMessages();
+                return;
+            }
+
             using var scope = ScopeFactory.CreateScope();
             var ai = scope.ServiceProvider.GetRequiredService<IAiAssistantService>();
-            var session = Session.CurrentUser ?? new Application.Contracts.UserSessionDto(1, "admin", "Yönetici", "Admin", new HashSet<string>(["Admin.*"]));
-            var ctx = new ChatContext(session, "Treadix AI Asistan");
+            var ctx = new ChatContext(Session.CurrentUser, "Treadix AI Asistan");
 
             await foreach (var chunk in ai.StreamReplyAsync(_activeConversation, prompt, ctx, GetCurrentSettings(), _streamCts.Token))
             {

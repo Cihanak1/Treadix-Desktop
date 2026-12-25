@@ -28,9 +28,14 @@ public sealed class PurchaseEditorForm : XtraForm
 
     private readonly BindingList<PurchaseLineRow> _lines = [];
     private IReadOnlyList<ProductCatalogItemDto> _products = [];
+    private SimpleButton _btnConfirm = null!;
+    private SimpleButton _btnDraft = null!;
+    private SimpleButton _btnCancel = null!;
+    private bool _isSaving;
 
     public long CreatedPurchaseId { get; private set; }
     public bool AutoConfirmed { get; private set; }
+    public bool IsSaving => _isSaving;
 
     public PurchaseEditorForm(IServiceScopeFactory scopeFactory, AppSessionContext session)
     {
@@ -43,7 +48,7 @@ public sealed class PurchaseEditorForm : XtraForm
         MinimumSize = new Size(780, 500);
         StartPosition = FormStartPosition.CenterParent;
         AutoScaleMode = AutoScaleMode.Dpi;
-        GridStyleHelper.EnableEscapeToClose(this);
+        GridStyleHelper.EnableEscapeToClose(this, () => !_isSaving);
 
         BuildUi();
         Load += async (_, _) => await LoadLookupsAsync();
@@ -96,16 +101,21 @@ public sealed class PurchaseEditorForm : XtraForm
         _lblTotals.Font = new Font("Consolas", 10.2f, FontStyle.Bold);
 
         var btnRow = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 36, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Color.Transparent };
-        var btnConfirm = TreadixButtonStyles.CreateButton("Kaydet ve Onayla", ButtonVariant.Purchase, async (s, _) =>
-            await TreadixButtonStyles.RunAsync((SimpleButton)s!, () => SaveAsync(true), "Onaylanıyor...", false), "check", 164, "Alışı kaydet, onayla ve depoya giriş yap");
-        var btnDraft = TreadixButtonStyles.CreateButton("Taslak Kaydet", ButtonVariant.Secondary, async (s, _) =>
-            await TreadixButtonStyles.RunAsync((SimpleButton)s!, () => SaveAsync(false), "Kaydediliyor...", false), "save", 136, "Stok eklemeden taslak olarak kaydet");
-        var btnCancel = TreadixButtonStyles.CreateButton("Vazgeç", ButtonVariant.Ghost, (_, _) => { DialogResult = DialogResult.Cancel; Close(); }, "close", 98, "Kaydetmeden kapat (Esc)");
-        CancelButton = btnCancel;
+        _btnConfirm = TreadixButtonStyles.CreateButton("Kaydet ve Onayla", ButtonVariant.Purchase, async (s, _) =>
+            await ExecuteLockedSaveAsync((SimpleButton)s!, confirmImmediately: true, "Onaylanıyor..."), "check", 164, "Alışı kaydet, onayla ve depoya giriş yap");
+        _btnDraft = TreadixButtonStyles.CreateButton("Taslak Kaydet", ButtonVariant.Secondary, async (s, _) =>
+            await ExecuteLockedSaveAsync((SimpleButton)s!, confirmImmediately: false, "Kaydediliyor..."), "save", 136, "Stok eklemeden taslak olarak kaydet");
+        _btnCancel = TreadixButtonStyles.CreateButton("Vazgeç", ButtonVariant.Ghost, (_, _) =>
+        {
+            if (_isSaving) return;
+            DialogResult = DialogResult.Cancel;
+            Close();
+        }, "close", 98, "Kaydetmeden kapat (Esc)");
+        CancelButton = _btnCancel;
 
-        btnRow.Controls.Add(btnConfirm);
-        btnRow.Controls.Add(btnDraft);
-        btnRow.Controls.Add(btnCancel);
+        btnRow.Controls.Add(_btnConfirm);
+        btnRow.Controls.Add(_btnDraft);
+        btnRow.Controls.Add(_btnCancel);
 
         footer.Controls.Add(btnRow);
         footer.Controls.Add(_lblTotals);
@@ -183,12 +193,56 @@ public sealed class PurchaseEditorForm : XtraForm
         _lblTotals.Text = $"Net Maliyet: {calc.NetSubtotal:N2} ₺  |  KDV: {calc.TotalVat:N2} ₺  |  GENEL TOPLAM: {calc.GrandTotal:N2} ₺";
     }
 
-    private async Task SaveAsync(bool confirmImmediately)
+    protected override void OnFormClosing(FormClosingEventArgs e)
     {
+        if (_isSaving)
+        {
+            e.Cancel = true;
+            return;
+        }
+        base.OnFormClosing(e);
+    }
+
+    private async Task ExecuteLockedSaveAsync(SimpleButton clickedButton, bool confirmImmediately, string loadingText)
+    {
+        if (_isSaving)
+            return;
+
+        _isSaving = true;
+        var otherButton = ReferenceEquals(clickedButton, _btnConfirm) ? _btnDraft : _btnConfirm;
+        var otherWasEnabled = otherButton.Enabled;
+        var cancelWasEnabled = _btnCancel.Enabled;
+        otherButton.Enabled = false;
+        _btnCancel.Enabled = false;
+
+        try
+        {
+            await TreadixButtonStyles.RunAsync(
+                clickedButton,
+                () => SaveAsync(confirmImmediately),
+                loadingText,
+                showSuccessFeedback: false);
+        }
+        finally
+        {
+            _isSaving = false;
+            if (!IsDisposed)
+            {
+                otherButton.Enabled = otherWasEnabled;
+                _btnCancel.Enabled = cancelWasEnabled;
+            }
+        }
+    }
+
+    private async Task<ButtonActionOutcome> SaveAsync(bool confirmImmediately)
+    {
+        _view.CloseEditor();
+        _view.UpdateCurrentRow();
+
         if (_cmbSupplier.EditValue is not long supId || _cmbWarehouse.EditValue is not long whId || _lines.Count == 0)
         {
             XtraMessageBox.Show(this, "Tedarikçi, depo ve en az bir ürün kalemi zorunludur.", "Eksik Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
+            return ButtonActionOutcome.NoOperation;
         }
 
         try
@@ -205,12 +259,16 @@ public sealed class PurchaseEditorForm : XtraForm
                 await wf.ConfirmPurchaseOrderAsync(po.Id, _session.UserId);
                 AutoConfirmed = true;
             }
+
+            _isSaving = false;
             DialogResult = DialogResult.OK;
             Close();
+            return ButtonActionOutcome.Success;
         }
         catch (Exception ex)
         {
             XtraMessageBox.Show(this, ex.Message, "Alış Belgesi Hatası", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return ButtonActionOutcome.Error;
         }
     }
 

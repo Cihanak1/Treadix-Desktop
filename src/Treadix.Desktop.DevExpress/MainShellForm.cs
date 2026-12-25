@@ -54,6 +54,8 @@ public sealed class MainShellForm : FluentDesignForm
     private bool _railCollapsed;
     private int _cachedProductCount;
     private int _cachedCriticalCount;
+    private readonly EventHandler<bool> _themeChangedHandler;
+    private readonly EventHandler<Application.Contracts.UserSessionDto?> _sessionChangedHandler;
 
     public BaseModuleControl? ActiveModuleControl => _activeModule;
     public event EventHandler? LogoutRequested;
@@ -199,10 +201,11 @@ public sealed class MainShellForm : FluentDesignForm
         _accordion.Appearance.AccordionControl.BackColor = _themeManager.RailBackground;
         _accordion.Appearance.AccordionControl.Options.UseBackColor = true;
         _accordion.Appearance.Group.Normal.Font = new Font("Segoe UI", 7.8f, FontStyle.Bold);
-        _accordion.Appearance.Item.Normal.Font = new Font("Segoe UI", 9.3f, FontStyle.Regular);
-        _accordion.Appearance.Item.Hovered.Font = new Font("Segoe UI", 9.3f, FontStyle.Regular);
-        _accordion.Appearance.Item.Pressed.Font = new Font("Segoe UI", 9.3f, FontStyle.Bold);
+        _accordion.Appearance.Item.Normal.Font = DevExpressThemeManager.UiBodyFont;
+        _accordion.Appearance.Item.Hovered.Font = DevExpressThemeManager.UiBodyFont;
+        _accordion.Appearance.Item.Pressed.Font = DevExpressThemeManager.UiBodyBoldFont;
         _accordion.ElementClick += OnAccordionElementClick;
+        _accordion.CustomDrawElement += OnAccordionCustomDrawElement;
 
         _railHost.Controls.Add(_accordion);
         _railHost.Controls.Add(_brandHeader);
@@ -276,10 +279,13 @@ public sealed class MainShellForm : FluentDesignForm
         {
             Width = 250,
             Height = 32,
-            Margin = new Padding(0, 0, 8, 0)
+            Margin = new Padding(0, 0, 8, 0),
+            EditValue = null
         };
-        _txtGlobalSearch.Properties.NullValuePrompt = "Ürün, barkod veya modül ara (Ctrl+K)...";
+        _txtGlobalSearch.Properties.NullText = "Ürün, barkod veya belge ara (Ctrl+K)...";
+        _txtGlobalSearch.Properties.NullValuePrompt = "Ürün, barkod veya belge ara (Ctrl+K)...";
         _txtGlobalSearch.Properties.NullValuePromptShowForEmptyValue = true;
+        _txtGlobalSearch.Properties.Appearance.ForeColor = _themeManager.TextPrimary;
         _txtGlobalSearch.Properties.Buttons[0].Kind = ButtonPredefines.Search;
         _txtGlobalSearch.Properties.Buttons[0].ToolTip = "Genel arama (Ctrl+K)";
         GridStyleHelper.StyleEditor(_txtGlobalSearch, "Ürün, ebat, barkod veya modül adı arayın (Ctrl+K)");
@@ -402,14 +408,23 @@ public sealed class MainShellForm : FluentDesignForm
         _clockTimer.Start();
 
         _notifications.AttachOwner(this);
-        _themeManager.ThemeChanged += (_, _) => ApplyThemeVisuals();
-        _session.SessionChanged += (_, _) => UpdateHeaderState();
+        _themeChangedHandler = (_, _) =>
+        {
+            if (!IsDisposed) ApplyThemeVisuals();
+        };
+        _sessionChangedHandler = (_, _) =>
+        {
+            if (!IsDisposed) UpdateHeaderState();
+        };
+        _themeManager.ThemeChanged += _themeChangedHandler;
+        _session.SessionChanged += _sessionChangedHandler;
 
         ApplyThemeVisuals();
         UpdateHeaderState();
 
         Load += async (_, _) =>
         {
+            ActiveControl = _accordion;
             await RefreshShellCountersAsync();
             await NavigateToModuleAsync("dashboard");
         };
@@ -523,6 +538,28 @@ public sealed class MainShellForm : FluentDesignForm
         _accordion.OptionsMinimizing.State = _railCollapsed
             ? AccordionControlState.Minimized
             : AccordionControlState.Normal;
+    }
+
+    private void OnAccordionCustomDrawElement(object? sender, CustomDrawElementEventArgs e)
+    {
+        if (e.Element.Style != ElementStyle.Item || e.Element.Tag is not string key)
+            return;
+
+        var isSelected = string.Equals(key, _activeModuleKey, StringComparison.OrdinalIgnoreCase);
+        if (!isSelected)
+            return;
+
+        // B Tasarımı: Aktif menü satırında sıcak antrasit zemin ve sol kenarda 3px otomotiv turuncu vurgu şeridi
+        using var bgBrush = new SolidBrush(_themeManager.RailSelected);
+        e.Cache.FillRectangle(bgBrush, e.ObjectInfo.HeaderBounds);
+
+        using var accentBrush = new SolidBrush(_themeManager.AccentPrimary);
+        var stripRect = new Rectangle(e.ObjectInfo.HeaderBounds.Left, e.ObjectInfo.HeaderBounds.Top + 3, 3, Math.Max(4, e.ObjectInfo.HeaderBounds.Height - 6));
+        e.Cache.FillRectangle(accentBrush, stripRect);
+
+        e.DrawImage();
+        e.DrawText();
+        e.Handled = true;
     }
 
     private async void OnAccordionElementClick(object? sender, ElementClickEventArgs e)
@@ -812,6 +849,8 @@ public sealed class MainShellForm : FluentDesignForm
     {
         if (disposing)
         {
+            _themeManager.ThemeChanged -= _themeChangedHandler;
+            _session.SessionChanged -= _sessionChangedHandler;
             _clockTimer.Stop();
             _clockTimer.Dispose();
         }

@@ -44,9 +44,9 @@ public static class GridStyleHelper
         view.OptionsCustomization.AllowFilter = true;
         view.OptionsCustomization.AllowSort = true;
 
-        view.Appearance.HeaderPanel.Font = new Font("Segoe UI", 8.8f, FontStyle.Bold);
+        view.Appearance.HeaderPanel.Font = DevExpressThemeManager.UiSmallBoldFont;
         view.Appearance.Row.Font = DevExpressThemeManager.UiBodyFont;
-        view.Appearance.FooterPanel.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
+        view.Appearance.FooterPanel.Font = DevExpressThemeManager.UiButtonBoldFont;
 
         void ApplyGridPalette()
         {
@@ -106,17 +106,16 @@ public static class GridStyleHelper
             };
         }
 
-        // Boş liste durumu metni (kayıt yokken kullanıcıya açık bilgi verir)
+        // Boş liste durumu metni (kayıt yokken kullanıcıya açık bilgi verir — sıfır Font tahsisi)
         var emptyMessage = emptyText ?? "Gösterilecek kayıt bulunamadı.";
         view.CustomDrawEmptyForeground += (_, e) =>
         {
             if (view.RowCount > 0) return;
             var tm = DevExpressThemeManager.Current;
             var fg = tm?.TextMuted ?? Color.Gray;
-            using var font = new Font("Segoe UI", 9.5f, FontStyle.Regular);
             using var brush = new SolidBrush(fg);
-            var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-            e.Graphics.DrawString(emptyMessage, font, brush, e.Bounds, sf);
+            using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            e.Graphics.DrawString(emptyMessage, DevExpressThemeManager.UiBodyFont, brush, e.Bounds, sf);
         };
 
         view.DataSourceChanged += (_, _) =>
@@ -180,9 +179,9 @@ public static class GridStyleHelper
     }
 
     /// <summary>
-    /// Modal diyalog formlarına Esc ile güvenli kapatma ekler.
+    /// Modal diyalog formlarına Esc ile güvenli kapatma ekler; canClose false dönerse kapatmayı engeller.
     /// </summary>
-    public static void EnableEscapeToClose(XtraForm form)
+    public static void EnableEscapeToClose(XtraForm form, Func<bool>? canClose = null)
     {
         form.KeyPreview = true;
         form.KeyDown += (_, e) =>
@@ -190,6 +189,8 @@ public static class GridStyleHelper
             if (e.KeyCode == Keys.Escape)
             {
                 e.Handled = true;
+                if (canClose is not null && !canClose())
+                    return;
                 form.DialogResult = DialogResult.Cancel;
                 form.Close();
             }

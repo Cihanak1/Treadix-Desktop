@@ -2,6 +2,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Runtime.CompilerServices;
 using DevExpress.Utils;
+using DevExpress.Utils.Svg;
 using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
 using Treadix.Desktop.DevExpress.Services;
@@ -9,9 +10,9 @@ using Treadix.Desktop.DevExpress.Services;
 namespace Treadix.Desktop.DevExpress.Views;
 
 /// <summary>
-/// Treadix R11 Premium Button Interaction System — 5 anlamsal varyant (+ Alış turkuaz)
-/// ve 8 görsel durum (Normal, Hover, Pressed, Focused, Selected, Disabled, Loading, Success/Error).
-/// Global timer veya ağır özel render motoru kullanmadan native DevExpress SimpleButton ile çalışır.
+/// Treadix R11.1 Premium Button Interaction System — 5+1 anlamsal varyant, 8 görsel durum,
+/// sonuç ayrımı (Success / Error / Cancelled / NoOperation), geri bildirim nesil sayacı
+/// ve koyu tema yüksek kontrastlı Disabled/Loading desteği.
 /// </summary>
 public enum ButtonVariant
 {
@@ -31,6 +32,14 @@ public enum ButtonFeedbackState
     Error
 }
 
+public enum ButtonActionOutcome
+{
+    Success,
+    Error,
+    Cancelled,
+    NoOperation
+}
+
 public static class TreadixButtonStyles
 {
     private sealed class ButtonMetadata
@@ -39,6 +48,7 @@ public static class TreadixButtonStyles
         public string? IconKey { get; set; }
         public bool IsSelected { get; set; }
         public ButtonFeedbackState Feedback { get; set; }
+        public int FeedbackGeneration { get; set; }
         public bool IsWired { get; set; }
         public bool IsBusy { get; set; }
         public string? OriginalText { get; set; }
@@ -110,8 +120,8 @@ public static class TreadixButtonStyles
             btn.ImageOptions.ImageToTextIndent = 6;
             btn.ImageOptions.SvgImageSize = new Size(15, 15);
 
-            // Erişilebilir 2px klavye odak konturu (yalnızca renk değişimi değil, belirgin odak çerçevesi)
-            btn.Paint += OnButtonPaintFocusRing;
+            // Erişilebilir 2px klavye odak konturu + koyu tema okunabilir Loading/Disabled metin desteği
+            btn.Paint += OnButtonPaint;
             btn.GotFocus += (_, _) => btn.Invalidate();
             btn.LostFocus += (_, _) => btn.Invalidate();
             btn.EnabledChanged += (_, _) => ApplyCurrentPalette(btn, meta);
@@ -147,21 +157,56 @@ public static class TreadixButtonStyles
     }
 
     /// <summary>
-    /// Uzun süren veya kritik işlemlerde (satış onayı, iptal, kaydetme, dışa aktarma) çift tıklamayı
-    /// engeller, Loading durumunu gösterir, finally ile güvenle temizler ve kısa Success/Error geri bildirimi verir.
+    /// Belirli bir geri bildirim durumunu (Success / Error / None) nesil sayacını artırarak uygular.
     /// </summary>
-    public static async Task RunAsync(
+    public static void SetFeedbackState(SimpleButton btn, ButtonFeedbackState state, int autoClearMs = 0)
+    {
+        var meta = MetaTable.GetOrCreateValue(btn);
+        var gen = ++meta.FeedbackGeneration;
+        meta.Feedback = state;
+        ApplyCurrentPalette(btn, meta);
+
+        if (autoClearMs > 0 && state is ButtonFeedbackState.Success or ButtonFeedbackState.Error)
+        {
+            _ = ResetFeedbackLaterAsync(btn, meta, gen, autoClearMs);
+        }
+    }
+
+    /// <summary>
+    /// Geri dönüşsüz asenkron işlemler için kısayol: istisna yoksa Success, OperationCanceledException ise Cancelled.
+    /// </summary>
+    public static Task<ButtonActionOutcome> RunAsync(
         SimpleButton btn,
         Func<Task> action,
         string loadingText = "İşleniyor...",
         bool showSuccessFeedback = true)
     {
-        var meta = MetaTable.GetOrCreateValue(btn);
-        if (meta.IsBusy || btn.IsDisposed)
-            return;
+        return RunAsync(btn, async () =>
+        {
+            await action();
+            return ButtonActionOutcome.Success;
+        }, loadingText, showSuccessFeedback);
+    }
 
+    /// <summary>
+    /// Uzun süren veya kritik işlemlerde çift tıklamayı engeller, önceki Enabled durumunu korur,
+    /// Success / Error / Cancelled / NoOperation sonuçlarını birbirinden ayırır ve nesil sayacıyla
+    /// eski zamanlayıcıların yeni geri bildirimi silmesini önler.
+    /// </summary>
+    public static async Task<ButtonActionOutcome> RunAsync(
+        SimpleButton btn,
+        Func<Task<ButtonActionOutcome>> action,
+        string loadingText = "İşleniyor...",
+        bool showSuccessFeedback = true)
+    {
+        var meta = MetaTable.GetOrCreateValue(btn);
+        if (meta.IsBusy || btn.IsDisposed || !btn.Enabled)
+            return ButtonActionOutcome.NoOperation;
+
+        var wasEnabled = btn.Enabled;
         meta.IsBusy = true;
         meta.OriginalText = btn.Text;
+        var loadingGen = ++meta.FeedbackGeneration;
         meta.Feedback = ButtonFeedbackState.Loading;
 
         var prevCursor = btn.FindForm()?.Cursor ?? Cursors.Default;
@@ -170,23 +215,23 @@ public static class TreadixButtonStyles
             btn.Text = loadingText;
         ApplyCurrentPalette(btn, meta);
 
-        var succeeded = false;
+        var outcome = ButtonActionOutcome.Error;
         try
         {
             if (btn.FindForm() is { IsDisposed: false } f)
                 f.Cursor = Cursors.WaitCursor;
 
-            await action();
-            succeeded = true;
+            outcome = await action();
+            return outcome;
+        }
+        catch (OperationCanceledException)
+        {
+            outcome = ButtonActionOutcome.Cancelled;
+            return outcome;
         }
         catch
         {
-            if (!btn.IsDisposed)
-            {
-                meta.Feedback = ButtonFeedbackState.Error;
-                ApplyCurrentPalette(btn, meta);
-                _ = ResetFeedbackLaterAsync(btn, meta, 1200);
-            }
+            outcome = ButtonActionOutcome.Error;
             throw;
         }
         finally
@@ -199,16 +244,28 @@ public static class TreadixButtonStyles
 
                 if (meta.OriginalText is not null)
                     btn.Text = meta.OriginalText;
-                btn.Enabled = true;
 
-                if (succeeded && showSuccessFeedback)
+                // Önceden disabled olan kontrolü yanlışlıkla yeniden etkinleştirme
+                btn.Enabled = wasEnabled;
+
+                if (outcome == ButtonActionOutcome.Success && showSuccessFeedback)
                 {
+                    var gen = ++meta.FeedbackGeneration;
                     meta.Feedback = ButtonFeedbackState.Success;
                     ApplyCurrentPalette(btn, meta);
-                    _ = ResetFeedbackLaterAsync(btn, meta, 900);
+                    _ = ResetFeedbackLaterAsync(btn, meta, gen, 900);
                 }
-                else if (succeeded)
+                else if (outcome == ButtonActionOutcome.Error)
                 {
+                    var gen = ++meta.FeedbackGeneration;
+                    meta.Feedback = ButtonFeedbackState.Error;
+                    ApplyCurrentPalette(btn, meta);
+                    _ = ResetFeedbackLaterAsync(btn, meta, gen, 1400);
+                }
+                else if (meta.FeedbackGeneration == loadingGen)
+                {
+                    // Cancelled veya NoOperation: asla sahte başarı gösterme, doğrudan normale dön
+                    meta.FeedbackGeneration++;
                     meta.Feedback = ButtonFeedbackState.None;
                     ApplyCurrentPalette(btn, meta);
                 }
@@ -216,12 +273,12 @@ public static class TreadixButtonStyles
         }
     }
 
-    private static async Task ResetFeedbackLaterAsync(SimpleButton btn, ButtonMetadata meta, int delayMs)
+    private static async Task ResetFeedbackLaterAsync(SimpleButton btn, ButtonMetadata meta, int expectedGeneration, int delayMs)
     {
         try
         {
             await Task.Delay(delayMs);
-            if (!btn.IsDisposed && !meta.IsBusy)
+            if (!btn.IsDisposed && !meta.IsBusy && meta.FeedbackGeneration == expectedGeneration)
             {
                 meta.Feedback = ButtonFeedbackState.None;
                 ApplyCurrentPalette(btn, meta);
@@ -241,11 +298,19 @@ public static class TreadixButtonStyles
 
         Color bg, fg, border, hoverBg, hoverBorder, pressedBg;
         var font = meta.Variant is ButtonVariant.Primary or ButtonVariant.Purchase or ButtonVariant.Danger || meta.IsSelected
-            ? new Font("Segoe UI", 9f, FontStyle.Bold)
-            : new Font("Segoe UI", 9f, FontStyle.Regular);
+            ? DevExpressThemeManager.UiButtonBoldFont
+            : DevExpressThemeManager.UiButtonFont;
 
-        // Feedback override (Success / Error / Loading)
-        if (meta.Feedback == ButtonFeedbackState.Success)
+        if (meta.Feedback == ButtonFeedbackState.Loading)
+        {
+            bg = tm.LoadingBtnBg;
+            fg = tm.LoadingBtnFg;
+            border = tm.LoadingBtnBorder;
+            hoverBg = tm.LoadingBtnBg;
+            hoverBorder = tm.LoadingBtnBorder;
+            pressedBg = tm.LoadingBtnBg;
+        }
+        else if (meta.Feedback == ButtonFeedbackState.Success)
         {
             bg = tm.StatusSuccessBg;
             fg = tm.StatusSuccess;
@@ -354,13 +419,16 @@ public static class TreadixButtonStyles
         btn.AppearancePressed.Options.UseBorderColor = true;
         btn.AppearancePressed.Options.UseFont = true;
 
-        // Disabled
-        btn.AppearanceDisabled.BackColor = tm.SurfaceSubtle;
-        btn.AppearanceDisabled.ForeColor = tm.TextMuted;
-        btn.AppearanceDisabled.BorderColor = tm.BorderDefault;
+        // Disabled (ve Loading sırasında yüksek kontrastlı görünüm)
+        var isLoading = meta.Feedback == ButtonFeedbackState.Loading;
+        btn.AppearanceDisabled.BackColor = isLoading ? tm.LoadingBtnBg : tm.DisabledBtnBg;
+        btn.AppearanceDisabled.ForeColor = isLoading ? tm.LoadingBtnFg : tm.DisabledBtnFg;
+        btn.AppearanceDisabled.BorderColor = isLoading ? tm.LoadingBtnBorder : tm.DisabledBtnBorder;
+        btn.AppearanceDisabled.Font = font;
         btn.AppearanceDisabled.Options.UseBackColor = true;
         btn.AppearanceDisabled.Options.UseForeColor = true;
         btn.AppearanceDisabled.Options.UseBorderColor = true;
+        btn.AppearanceDisabled.Options.UseFont = true;
 
         // SVG Icon
         var activeIcon = meta.Feedback switch
@@ -373,25 +441,66 @@ public static class TreadixButtonStyles
 
         if (!string.IsNullOrEmpty(activeIcon))
         {
-            var iconColor = btn.Enabled ? fg : tm.TextMuted;
+            var iconColor = btn.Enabled ? fg : (isLoading ? tm.LoadingBtnFg : tm.DisabledBtnFg);
             btn.ImageOptions.SvgImage = BrandAssetProvider.GetIcon(activeIcon, iconColor);
         }
 
         btn.Invalidate();
     }
 
-    private static void OnButtonPaintFocusRing(object? sender, PaintEventArgs e)
+    private static void OnButtonPaint(object? sender, PaintEventArgs e)
     {
-        if (sender is not SimpleButton btn || !btn.Focused || !btn.Enabled)
+        if (sender is not SimpleButton btn)
             return;
 
         var tm = DevExpressThemeManager.Current;
         if (tm is null)
             return;
 
-        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        using var pen = new Pen(tm.FocusRingColor, 2f);
-        var rect = new Rectangle(1, 1, btn.Width - 3, btn.Height - 3);
-        e.Graphics.DrawRectangle(pen, rect);
+        // Koyu temada WXI skininin Disabled/Loading metnini soluklaştırmasını engelleyen yüksek kontrastlı çizim
+        if (!btn.Enabled && tm.IsDark && MetaTable.TryGetValue(btn, out var meta))
+        {
+            var isLoading = meta.Feedback == ButtonFeedbackState.Loading;
+            var bg = isLoading ? tm.LoadingBtnBg : tm.DisabledBtnBg;
+            var fg = isLoading ? tm.LoadingBtnFg : tm.DisabledBtnFg;
+            var border = isLoading ? tm.LoadingBtnBorder : tm.DisabledBtnBorder;
+
+            using var bgBrush = new SolidBrush(bg);
+            using var borderPen = new Pen(border, 1f);
+            e.Graphics.FillRectangle(bgBrush, 0, 0, btn.Width, btn.Height);
+            e.Graphics.DrawRectangle(borderPen, 0, 0, btn.Width - 1, btn.Height - 1);
+
+            var textRect = new Rectangle(8, 0, btn.Width - 16, btn.Height);
+            if (btn.ImageOptions.SvgImage is { } svg)
+            {
+                var iconSize = 15;
+                var textW = string.IsNullOrEmpty(btn.Text)
+                    ? 0
+                    : TextRenderer.MeasureText(e.Graphics, btn.Text, btn.AppearanceDisabled.Font).Width;
+                var totalW = iconSize + (textW > 0 ? 6 + textW : 0);
+                var startX = Math.Max(8, (btn.Width - totalW) / 2);
+                var iconY = (btn.Height - iconSize) / 2;
+                using var bmp = SvgBitmap.Create(svg).Render(new Size(iconSize, iconSize), null);
+                e.Graphics.DrawImage(bmp, startX, iconY, iconSize, iconSize);
+                textRect = new Rectangle(startX + iconSize + 4, 0, Math.Max(0, btn.Width - (startX + iconSize + 8)), btn.Height);
+                TextRenderer.DrawText(e.Graphics, btn.Text, btn.AppearanceDisabled.Font, textRect, fg,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            }
+            else
+            {
+                TextRenderer.DrawText(e.Graphics, btn.Text, btn.AppearanceDisabled.Font, textRect, fg,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.EndEllipsis);
+            }
+            return;
+        }
+
+        // Klavye odağı: 2px yüksek kontrastlı çerçeve
+        if (btn.Focused && btn.Enabled)
+        {
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using var pen = new Pen(tm.FocusRingColor, 2f);
+            var rect = new Rectangle(1, 1, btn.Width - 3, btn.Height - 3);
+            e.Graphics.DrawRectangle(pen, rect);
+        }
     }
 }

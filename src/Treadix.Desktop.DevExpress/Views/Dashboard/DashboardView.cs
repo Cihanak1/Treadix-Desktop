@@ -52,8 +52,17 @@ public sealed class DashboardView : BaseModuleControl
     private readonly GridControl _gridRecent = new();
     private readonly GridView _viewRecent = new();
 
+    private readonly SimpleButton _btnNewSale;
+    private readonly SimpleButton _btnNewPurchase;
+    private readonly SimpleButton _btnNewProduct;
+    private readonly SimpleButton _btnTransfer;
+    private readonly SimpleButton _btnCount;
+    private readonly SimpleButton _btnAi;
+
     private DashboardSummary? _lastSummary;
     private ExtendedDashboardAnalytics? _lastExt;
+    private bool _lastCanSales;
+    private bool _lastCanStock;
 
     public event EventHandler<string>? NavigateRequested;
 
@@ -77,7 +86,7 @@ public sealed class DashboardView : BaseModuleControl
             BackColor = Color.Transparent
         };
         rootTable.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));   // Hızlı işlemler
-        rootTable.RowStyles.Add(new RowStyle(SizeType.Absolute, 108));  // 6 KPI kartı
+        rootTable.RowStyles.Add(new RowStyle(SizeType.Absolute, 114));  // 6 KPI kartı (1366x768'de kesilmez)
         rootTable.RowStyles.Add(new RowStyle(SizeType.Percent, 50));    // 3 Grafik
         rootTable.RowStyles.Add(new RowStyle(SizeType.Percent, 50));    // 2 İş listesi
 
@@ -92,14 +101,14 @@ public sealed class DashboardView : BaseModuleControl
             BackColor = Color.Transparent
         };
 
-        var btnNewSale = TreadixButtonStyles.CreateButton("Yeni Satış (F2)", ButtonVariant.Primary, (_, _) => NavigateRequested?.Invoke(this, "new-sale"), "plus", 132, "Yeni satış belgesi oluştur (F2)");
-        var btnNewPurchase = TreadixButtonStyles.CreateButton("Yeni Alış (F3)", ButtonVariant.Purchase, (_, _) => NavigateRequested?.Invoke(this, "new-purchase"), "purchase", 126, "Yeni alış belgesi oluştur (F3)");
-        var btnNewProduct = TreadixButtonStyles.CreateButton("Lastik Ekle (F4)", ButtonVariant.Secondary, (_, _) => NavigateRequested?.Invoke(this, "new-product"), "tire", 132, "Kataloğa yeni lastik ekle (F4)");
-        var btnTransfer = TreadixButtonStyles.CreateButton("Transfer", ButtonVariant.Secondary, (_, _) => NavigateRequested?.Invoke(this, "warehouses"), "transfer", 104, "Depolar arası stok transferi");
-        var btnCount = TreadixButtonStyles.CreateButton("Sayım", ButtonVariant.Secondary, (_, _) => NavigateRequested?.Invoke(this, "inventory"), "count", 96, "Fiziksel stok sayımı");
-        var btnAi = TreadixButtonStyles.CreateButton("Asistana Sor (F6)", ButtonVariant.Ghost, (_, _) => NavigateRequested?.Invoke(this, "ai"), "assistant", 138, "Treadix yerel AI asistanı aç (F6)");
+        _btnNewSale = TreadixButtonStyles.CreateButton("Yeni Satış (F2)", ButtonVariant.Primary, (_, _) => NavigateRequested?.Invoke(this, "new-sale"), "plus", 132, "Yeni satış belgesi oluştur (F2)");
+        _btnNewPurchase = TreadixButtonStyles.CreateButton("Yeni Alış (F3)", ButtonVariant.Purchase, (_, _) => NavigateRequested?.Invoke(this, "new-purchase"), "purchase", 126, "Yeni alış belgesi oluştur (F3)");
+        _btnNewProduct = TreadixButtonStyles.CreateButton("Lastik Ekle (F4)", ButtonVariant.Secondary, (_, _) => NavigateRequested?.Invoke(this, "new-product"), "tire", 132, "Kataloğa yeni lastik ekle (F4)");
+        _btnTransfer = TreadixButtonStyles.CreateButton("Transfer", ButtonVariant.Secondary, (_, _) => NavigateRequested?.Invoke(this, "warehouses"), "transfer", 104, "Depolar arası stok transferi");
+        _btnCount = TreadixButtonStyles.CreateButton("Sayım", ButtonVariant.Secondary, (_, _) => NavigateRequested?.Invoke(this, "inventory"), "count", 96, "Fiziksel stok sayımı");
+        _btnAi = TreadixButtonStyles.CreateButton("Asistana Sor (F6)", ButtonVariant.Ghost, (_, _) => NavigateRequested?.Invoke(this, "ai"), "assistant", 138, "Treadix yerel AI asistanı aç (F6)");
 
-        quickBar.Controls.AddRange(new Control[] { btnNewSale, btnNewPurchase, btnNewProduct, btnTransfer, btnCount, btnAi });
+        quickBar.Controls.AddRange(new Control[] { _btnNewSale, _btnNewPurchase, _btnNewProduct, _btnTransfer, _btnCount, _btnAi });
 
         // ── 2. Altı Otomotiv KPI Kartı ──────────────────────────────────
         _kpiGrid = new TableLayoutPanel
@@ -330,7 +339,7 @@ public sealed class DashboardView : BaseModuleControl
             e.Appearance.ForeColor = kind.Contains("Alış", StringComparison.OrdinalIgnoreCase)
                 ? ThemeManager.AccentSecondary
                 : ThemeManager.SalesChartColor;
-            e.Appearance.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
+            e.Appearance.Font = DevExpressThemeManager.UiButtonBoldFont;
             e.Appearance.Options.UseForeColor = true;
             e.Appearance.Options.UseFont = true;
         }
@@ -351,7 +360,7 @@ public sealed class DashboardView : BaseModuleControl
                 e.Appearance.BackColor = ThemeManager.StatusWarningBg;
                 e.Appearance.ForeColor = ThemeManager.StatusWarning;
             }
-            e.Appearance.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+            e.Appearance.Font = DevExpressThemeManager.UiSmallBoldFont;
             e.Appearance.Options.UseBackColor = true;
             e.Appearance.Options.UseForeColor = true;
             e.Appearance.Options.UseFont = true;
@@ -371,78 +380,103 @@ public sealed class DashboardView : BaseModuleControl
             _lastSummary = summary;
             _lastExt = ext;
 
-            // Gerçek envanter maliyet değeri (Alış maliyeti * stok adedi)
-            var inventoryCostValue = await db.Stocks.AsNoTracking()
-                .Include(s => s.Product)
-                .Where(s => s.Product != null && s.Product.Active)
-                .SumAsync(s => (decimal?)s.Quantity * (s.Product!.PurchasePrice), token) ?? 0m;
+            // Gerçek Treadix RBAC yetki denetimi (Admin.*, Sales.*, Purchase.*, Stock.*, Warehouse.*)
+            // Oturum yokken hiçbir zaman varsayılan yetki verilmez!
+            var canSales = Session.HasPermission("Sales.*");
+            var canPurchase = Session.HasPermission("Purchase.*");
+            var canStock = Session.HasPermission("Stock.*");
+            var canWarehouse = Session.HasPermission("Warehouse.*");
+            var canFinance = canSales;
+            var canStockArea = canStock || canWarehouse;
+            var canStockValue = canStock || canPurchase || canSales;
 
-            // Yetki denetimi (finans/kâr görünürlüğü)
-            var canViewFinance = Session.CurrentUser is null
-                || Session.HasPermission("finance.view")
-                || Session.HasPermission("reports.view")
-                || string.Equals(Session.RoleName, "Admin", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(Session.RoleName, "Manager", StringComparison.OrdinalIgnoreCase);
+            _lastCanSales = canSales;
+            _lastCanStock = canStockArea;
+
+            _btnNewSale.Enabled = canSales;
+            _btnNewPurchase.Enabled = canPurchase;
+            _btnNewProduct.Enabled = canStock;
+            _btnTransfer.Enabled = canWarehouse;
+            _btnCount.Enabled = canWarehouse;
+            _btnAi.Enabled = Session.IsAuthenticated;
+
+            // Gerçek envanter maliyet değeri (yalnızca yetkili oturumda sorgulanır)
+            var inventoryCostValue = canStockValue
+                ? await db.Stocks.AsNoTracking()
+                    .Include(s => s.Product)
+                    .Where(s => s.Product != null && s.Product.Active)
+                    .SumAsync(s => (decimal?)s.Quantity * (s.Product!.PurchasePrice), token) ?? 0m
+                : 0m;
 
             // 6 KPI Kartı
-            _kpiTotalTiresVal.Text = $"{summary.TotalStockUnits:N0}";
-            _kpiTotalTiresSub.Text = $"{summary.TotalProducts:N0} ürün · {summary.TotalWarehouses} depo";
+            _kpiTotalTiresVal.Text = canStockArea ? $"{summary.TotalStockUnits:N0}" : "Kısıtlı";
+            _kpiTotalTiresSub.Text = canStockArea ? $"{summary.TotalProducts:N0} ürün · {summary.TotalWarehouses} depo" : "Yetki gerekli (Stock.*)";
 
-            _kpiStockValueVal.Text = canViewFinance ? $"₺{inventoryCostValue:N0}" : "Kısıtlı";
-            _kpiStockValueSub.Text = canViewFinance ? "Alış maliyetiyle" : "Yetki gerekli";
+            _kpiStockValueVal.Text = canStockValue ? $"₺{inventoryCostValue:N0}" : "Kısıtlı";
+            _kpiStockValueSub.Text = canStockValue ? "Alış maliyetiyle" : "Yetki gerekli";
 
-            _kpiCriticalVal.Text = $"{summary.CriticalStockCount:N0}";
-            _kpiCriticalVal.Appearance.ForeColor = summary.CriticalStockCount > 0 ? ThemeManager.StatusDanger : ThemeManager.StatusSuccess;
+            _kpiCriticalVal.Text = canStockArea ? $"{summary.CriticalStockCount:N0}" : "Kısıtlı";
+            _kpiCriticalVal.Appearance.ForeColor = canStockArea
+                ? (summary.CriticalStockCount > 0 ? ThemeManager.StatusDanger : ThemeManager.StatusSuccess)
+                : ThemeManager.TextMuted;
             _kpiCriticalVal.Appearance.Options.UseForeColor = true;
-            _kpiCriticalSub.Text = summary.CriticalStockCount > 0 ? "Asgari seviye altı stok" : "Tüm stoklar dengeli";
+            _kpiCriticalSub.Text = canStockArea
+                ? (summary.CriticalStockCount > 0 ? "Asgari seviye altı stok" : "Tüm stoklar dengeli")
+                : "Yetki gerekli (Stock.*)";
 
-            _kpiSalesVal.Text = $"₺{summary.TodaySalesTotal:N0}";
+            _kpiSalesVal.Text = canSales ? $"₺{summary.TodaySalesTotal:N0}" : "Kısıtlı";
             var prev = ext.PreviousCalendarMonthSalesTotal;
             var cur = ext.CalendarMonthSalesTotal;
-            _kpiSalesSub.Text = prev > 0m
-                ? $"Bu ay: ₺{cur:N0} ({((cur - prev) / prev * 100m):+0.#;-0.#;0}%)"
-                : $"Bu ay: ₺{cur:N0}";
+            _kpiSalesSub.Text = canSales
+                ? (prev > 0m ? $"Bu ay: ₺{cur:N0} ({((cur - prev) / prev * 100m):+0.#;-0.#;0}%)" : $"Bu ay: ₺{cur:N0}")
+                : "Yetki gerekli (Sales.*)";
 
-            _kpiReceivablesVal.Text = canViewFinance ? $"₺{ext.TotalCustomerReceivables:N0}" : "Kısıtlı";
-            _kpiReceivablesSub.Text = canViewFinance ? $"{summary.TotalCustomers} müşteri bakiyesi" : "Yetki gerekli";
+            _kpiReceivablesVal.Text = canFinance ? $"₺{ext.TotalCustomerReceivables:N0}" : "Kısıtlı";
+            _kpiReceivablesSub.Text = canFinance ? $"{summary.TotalCustomers} müşteri bakiyesi" : "Yetki gerekli (Sales.*)";
 
-            _kpiProfitVal.Text = canViewFinance ? $"₺{ext.CalendarMonthGrossProfit:N0}" : "Kısıtlı";
-            _kpiProfitVal.Appearance.ForeColor = canViewFinance && ext.CalendarMonthGrossProfit >= 0m
+            _kpiProfitVal.Text = canFinance ? $"₺{ext.CalendarMonthGrossProfit:N0}" : "Kısıtlı";
+            _kpiProfitVal.Appearance.ForeColor = canFinance && ext.CalendarMonthGrossProfit >= 0m
                 ? ThemeManager.StatusSuccess
-                : ThemeManager.TextPrimary;
+                : ThemeManager.TextMuted;
             _kpiProfitVal.Appearance.Options.UseForeColor = true;
-            _kpiProfitSub.Text = canViewFinance
+            _kpiProfitSub.Text = canFinance
                 ? $"%{ext.CalendarMonthGrossMarginPercent:0.0} aylık marj"
-                : "Yetki gerekli";
+                : "Yetki gerekli (Sales.*)";
 
             // Grafikler
             RenderAllCharts();
 
-            // Kritik Stok Tablosu
-            _gridCritical.DataSource = summary.CriticalItems.Select(c => new
-            {
-                Lastik = $"{c.BrandName} · {c.Code}",
-                Ebat = c.TireSize,
-                MinStok = c.MinStock,
-                Adet = c.TotalQty
-            }).ToList();
+            // Kritik Stok Tablosu (yetki kontrollü)
+            _gridCritical.DataSource = canStockArea
+                ? summary.CriticalItems.Select(c => new
+                {
+                    Lastik = $"{c.BrandName} · {c.Code}",
+                    Ebat = c.TireSize,
+                    MinStok = c.MinStock,
+                    Adet = c.TotalQty
+                }).ToList()
+                : Array.Empty<object>();
             if (_viewCritical.Columns["Adet"] is { } cAdet) { cAdet.Width = 96; }
             if (_viewCritical.Columns["MinStok"] is { } cMin) { cMin.Width = 72; }
 
-            // Son Ticari İşlemler (Satış + Alış gerçek belgeleri kronolojik)
-            var latestSales = await db.Sales.AsNoTracking()
-                .Include(s => s.Customer)
-                .Include(s => s.Items)
-                .OrderByDescending(s => s.SoldAt)
-                .Take(10)
-                .ToListAsync(token);
+            // Son Ticari İşlemler (yalnızca yetkili olunan belge türleri)
+            var latestSales = canSales
+                ? await db.Sales.AsNoTracking()
+                    .Include(s => s.Customer)
+                    .Include(s => s.Items)
+                    .OrderByDescending(s => s.SoldAt)
+                    .Take(10)
+                    .ToListAsync(token)
+                : [];
 
-            var latestPurchases = await db.PurchaseOrders.AsNoTracking()
-                .Include(p => p.Supplier)
-                .Include(p => p.Items)
-                .OrderByDescending(p => p.OrderedAt)
-                .Take(10)
-                .ToListAsync(token);
+            var latestPurchases = canPurchase
+                ? await db.PurchaseOrders.AsNoTracking()
+                    .Include(p => p.Supplier)
+                    .Include(p => p.Items)
+                    .OrderByDescending(p => p.OrderedAt)
+                    .Take(10)
+                    .ToListAsync(token)
+                : [];
 
             var recentDocs = latestSales.Select(s => new
             {
@@ -487,18 +521,19 @@ public sealed class DashboardView : BaseModuleControl
     {
         if (_lastSummary is null || _lastExt is null) return;
 
-        // 1. Satış & Alış 7 Günlük Çizgi / Alan Grafiği
+        // 1. Satış & Alış 7 Günlük Çizgi Grafiği (1366x768'de tüm tarihler görünür)
         _chartTrend.Series.Clear();
         _chartTrend.BackColor = ThemeManager.SurfacePanel;
-        var hasTrend = _lastSummary.WeeklySalesTrend.Any(p => p.SalesAmount > 0m || p.PurchaseAmount > 0m);
+        var hasTrend = _lastCanSales && _lastSummary.WeeklySalesTrend.Any(p => p.SalesAmount > 0m || p.PurchaseAmount > 0m);
         if (hasTrend)
         {
             var sSales = new Series("Satış", ViewType.Line);
             var sPurch = new Series("Alış", ViewType.Line);
             foreach (var pt in _lastSummary.WeeklySalesTrend)
             {
-                sSales.Points.Add(new SeriesPoint(pt.Label, (double)pt.SalesAmount));
-                sPurch.Points.Add(new SeriesPoint(pt.Label, (double)pt.PurchaseAmount));
+                var shortDay = pt.Date.ToString("dd.MM");
+                sSales.Points.Add(new SeriesPoint(shortDay, (double)pt.SalesAmount));
+                sPurch.Points.Add(new SeriesPoint(shortDay, (double)pt.PurchaseAmount));
             }
             if (sSales.View is LineSeriesView sv)
             {
@@ -528,22 +563,30 @@ public sealed class DashboardView : BaseModuleControl
             {
                 diag.DefaultPane.BackColor = ThemeManager.SurfacePanel;
                 diag.DefaultPane.BorderVisible = false;
+                diag.AxisX.Visibility = DefaultBoolean.True;
+                diag.AxisX.Label.Visible = true;
                 diag.AxisX.Label.TextColor = ThemeManager.TextMuted;
+                diag.AxisX.Label.Font = DevExpressThemeManager.UiSmallFont;
+                diag.AxisX.Label.ResolveOverlappingOptions.AllowHide = false;
+                diag.AxisX.QualitativeScaleOptions.AutoGrid = false;
                 diag.AxisY.Label.TextColor = ThemeManager.TextMuted;
+                diag.AxisY.Label.Font = DevExpressThemeManager.UiSmallFont;
                 diag.AxisY.GridLines.Color = ThemeManager.BorderDefault;
                 diag.AxisY.Label.TextPattern = "{V:N0}";
             }
         }
         else
         {
-            _chartTrend.EmptyChartText.Text = "Son 7 günde onaylı satış veya alış hareketi bulunmuyor.";
+            _chartTrend.EmptyChartText.Text = _lastCanSales
+                ? "Son 7 günde onaylı satış veya alış hareketi bulunmuyor."
+                : "Satış ve alış trendi için yetki gerekli (Sales.*).";
             _chartTrend.EmptyChartText.TextColor = ThemeManager.TextMuted;
         }
 
-        // 2. Marka Dağılımı (Doughnut)
+        // 2. Marka Dağılımı (Doughnut — RBAC korumalı)
         _chartBrands.Series.Clear();
         _chartBrands.BackColor = ThemeManager.SurfacePanel;
-        if (_lastExt.BrandSales.Count > 0)
+        if (_lastCanSales && _lastExt.BrandSales.Count > 0)
         {
             var sBrand = new Series("Marka", ViewType.Doughnut);
             var top4 = _lastExt.BrandSales.Take(4).ToList();
@@ -569,26 +612,32 @@ public sealed class DashboardView : BaseModuleControl
         }
         else
         {
-            _chartBrands.EmptyChartText.Text = "Marka satış verisi yok.";
+            _chartBrands.EmptyChartText.Text = _lastCanSales
+                ? "Marka satış verisi yok."
+                : "Marka dağılımı için yetki gerekli (Sales.*).";
             _chartBrands.EmptyChartText.TextColor = ThemeManager.TextMuted;
         }
 
-        // 3. Depo Stokları (Yatay Çubuk Grafik)
+        // 3. Depo Stokları (1366x768'de hem depo adları hem adetler birlikte görünür)
         _chartWarehouses.Series.Clear();
         _chartWarehouses.BackColor = ThemeManager.SurfacePanel;
-        if (_lastExt.WarehouseStocks.Count > 0)
+        if (_lastCanStock && _lastExt.WarehouseStocks.Count > 0)
         {
             var sWh = new Series("Depo", ViewType.Bar);
             foreach (var w in _lastExt.WarehouseStocks.Take(6))
-                sWh.Points.Add(new SeriesPoint(w.WarehouseName, w.TotalUnits));
+            {
+                var shortName = w.WarehouseName.Length > 14 ? w.WarehouseName[..13] + "…" : w.WarehouseName;
+                sWh.Points.Add(new SeriesPoint(shortName, w.TotalUnits));
+            }
             if (sWh.View is SideBySideBarSeriesView bv)
             {
                 bv.Color = ThemeManager.IsDark ? Color.FromArgb(120, 152, 188) : Color.FromArgb(51, 78, 108);
-                bv.BarWidth = 0.45;
+                bv.BarWidth = 0.48;
             }
             sWh.LabelsVisibility = DefaultBoolean.True;
             sWh.Label.TextPattern = "{V:N0}";
             sWh.Label.TextColor = ThemeManager.TextPrimary;
+            sWh.Label.Font = DevExpressThemeManager.UiSmallBoldFont;
             sWh.Label.Border.Visibility = DefaultBoolean.False;
             sWh.Label.BackColor = Color.Transparent;
             if (sWh.Label is SideBySideBarSeriesLabel barLbl)
@@ -604,14 +653,23 @@ public sealed class DashboardView : BaseModuleControl
                 wDiag.Rotated = true;
                 wDiag.DefaultPane.BackColor = ThemeManager.SurfacePanel;
                 wDiag.DefaultPane.BorderVisible = false;
+                wDiag.AxisX.Visibility = DefaultBoolean.True;
+                wDiag.AxisX.Label.Visible = true;
                 wDiag.AxisX.Label.TextColor = ThemeManager.TextPrimary;
+                wDiag.AxisX.Label.Font = DevExpressThemeManager.UiSmallFont;
+                wDiag.AxisX.Label.MaxWidth = 96;
+                wDiag.AxisX.Label.ResolveOverlappingOptions.AllowHide = false;
+                wDiag.AxisX.QualitativeScaleOptions.AutoGrid = false;
                 wDiag.AxisY.Visibility = DefaultBoolean.False;
                 wDiag.AxisY.GridLines.Visible = false;
+                wDiag.AxisY.WholeRange.SideMarginsValue = 0.25;
             }
         }
         else
         {
-            _chartWarehouses.EmptyChartText.Text = "Depo stok verisi yok.";
+            _chartWarehouses.EmptyChartText.Text = _lastCanStock
+                ? "Depo stok verisi yok."
+                : "Depo stokları için yetki gerekli (Stock.*).";
             _chartWarehouses.EmptyChartText.TextColor = ThemeManager.TextMuted;
         }
     }

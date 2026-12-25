@@ -354,10 +354,10 @@ public sealed class ProductCatalogView : BaseModuleControl
         });
     }
 
-    private async Task ExportExcelAsync()
+    private async Task<ButtonActionOutcome> ExportExcelAsync()
     {
         using var sfd = new SaveFileDialog { Filter = "Excel Dosyası (*.xlsx)|*.xlsx", FileName = $"Treadix_Urunler_{DateTime.Now:yyyyMMdd_HHmm}.xlsx" };
-        if (sfd.ShowDialog(this) != DialogResult.OK) return;
+        if (sfd.ShowDialog(this) != DialogResult.OK) return ButtonActionOutcome.Cancelled;
 
         await RunSafeAsync(async ct =>
         {
@@ -371,17 +371,18 @@ public sealed class ProductCatalogView : BaseModuleControl
             await exporter.ExportToExcelAsync(sfd.FileName, "Ürünler", headers, rows, ct);
             Notifications.Success("Excel Aktarımı", $"Dosya kaydedildi: {Path.GetFileName(sfd.FileName)}");
         });
+        return ButtonActionOutcome.Success;
     }
 
-    private async Task ImportExcelAsync()
+    private async Task<ButtonActionOutcome> ImportExcelAsync()
     {
         if (!Session.HasPermission("Stock.*"))
         {
             Notifications.Warning("Yetkisiz İşlem", "Toplu ürün aktarım yetkiniz bulunmuyor.");
-            return;
+            return ButtonActionOutcome.NoOperation;
         }
         using var ofd = new OpenFileDialog { Filter = "Excel Dosyası (*.xlsx)|*.xlsx" };
-        if (ofd.ShowDialog(this) != DialogResult.OK) return;
+        if (ofd.ShowDialog(this) != DialogResult.OK) return ButtonActionOutcome.Cancelled;
 
         await RunSafeAsync(async ct =>
         {
@@ -394,5 +395,6 @@ public sealed class ProductCatalogView : BaseModuleControl
                 "Excel İçe Aktarım Raporu", MessageBoxButtons.OK, MessageBoxIcon.Information);
             await RefreshDataAsync(ct);
         });
+        return ButtonActionOutcome.Success;
     }
 }

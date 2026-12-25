@@ -8,7 +8,7 @@ namespace Treadix.Desktop.DevExpress.Services;
 
 /// <summary>
 /// Treadix B (Automotive Operations) + WXI / WXI Darkness ortak tema ve renk token yöneticisi.
-/// Tüm modüller, butonlar, tablolar ve grafikler renklerini bu tek kaynaktan alır.
+/// Tüm fontlar tekil (static readonly) olarak önbelleklenir; GDI handle tahsisi tekrarlanmaz.
 /// </summary>
 public sealed class DevExpressThemeManager
 {
@@ -30,7 +30,7 @@ public sealed class DevExpressThemeManager
     public Color RailBackground => IsDark ? Color.FromArgb(17, 25, 35) : Color.FromArgb(25, 36, 49);         // #111923 / #192431
     public Color RailSurface => IsDark ? Color.FromArgb(23, 33, 46) : Color.FromArgb(32, 46, 63);            // #17212E / #202E3F
     public Color RailHover => IsDark ? Color.FromArgb(30, 43, 59) : Color.FromArgb(38, 54, 73);              // #1E2B3B / #263649
-    public Color RailSelected => IsDark ? Color.FromArgb(37, 52, 71) : Color.FromArgb(44, 62, 84);           // #253447 / #2C3E54
+    public Color RailSelected => IsDark ? Color.FromArgb(46, 36, 34) : Color.FromArgb(54, 42, 38);           // Antrasit + sıcak turuncu ton
     public Color RailText => Color.FromArgb(226, 234, 243);                                                  // #E2EAF3
     public Color RailMuted => Color.FromArgb(143, 161, 181);                                                 // #8FA1B5
     public Color RailBorder => IsDark ? Color.FromArgb(30, 41, 55) : Color.FromArgb(38, 52, 69);
@@ -55,18 +55,18 @@ public sealed class DevExpressThemeManager
     public Color SalesChartColor => IsDark ? Color.FromArgb(255, 133, 80) : Color.FromArgb(232, 90, 38);     // #FF8550 / #E85A26
     public Color PurchaseChartColor => IsDark ? Color.FromArgb(79, 197, 213) : Color.FromArgb(20, 126, 145); // #4FC5D5 / #147E91
 
-    // ── Anlamsal Durum Renkleri ─────────────────────────────────────────
-    public Color StatusSuccess => IsDark ? Color.FromArgb(102, 219, 172) : Color.FromArgb(12, 117, 78);      // #66DBAC / #0C754E
-    public Color StatusSuccessBg => IsDark ? Color.FromArgb(23, 62, 54) : Color.FromArgb(230, 246, 237);     // #173E36 / #E6F6ED
+    // ── Anlamsal Durum Renkleri (WCAG AA+ Yüksek Kontrast) ──────────────
+    public Color StatusSuccess => IsDark ? Color.FromArgb(110, 231, 183) : Color.FromArgb(12, 117, 78);      // #6EE7B7 / #0C754E
+    public Color StatusSuccessBg => IsDark ? Color.FromArgb(20, 66, 52) : Color.FromArgb(230, 246, 237);     // #144234 / #E6F6ED
     public Color StatusWarning => IsDark ? Color.FromArgb(255, 202, 120) : Color.FromArgb(152, 83, 18);      // #FFCA78 / #985312
     public Color StatusWarningBg => IsDark ? Color.FromArgb(70, 56, 34) : Color.FromArgb(255, 242, 216);     // #463822 / #FFF2D8
-    public Color StatusDanger => IsDark ? Color.FromArgb(255, 146, 144) : Color.FromArgb(179, 52, 50);       // #FF9290 / #B33432
-    public Color StatusDangerBg => IsDark ? Color.FromArgb(71, 40, 46) : Color.FromArgb(252, 234, 234);      // #47282E / #FCEAEA
-    public Color StatusDangerHover => IsDark ? Color.FromArgb(92, 48, 55) : Color.FromArgb(247, 216, 216);
+    public Color StatusDanger => IsDark ? Color.FromArgb(255, 178, 176) : Color.FromArgb(179, 52, 50);       // #FFB2B0 / #B33432
+    public Color StatusDangerBg => IsDark ? Color.FromArgb(88, 34, 42) : Color.FromArgb(252, 234, 234);      // #58222A / #FCEAEA
+    public Color StatusDangerHover => IsDark ? Color.FromArgb(108, 42, 52) : Color.FromArgb(247, 216, 216);
     public Color StatusInfo => IsDark ? Color.FromArgb(157, 202, 255) : Color.FromArgb(22, 86, 147);         // #9DCAFF / #165693
     public Color StatusInfoBg => IsDark ? Color.FromArgb(32, 57, 83) : Color.FromArgb(234, 243, 253);        // #203953 / #EAF3FD
 
-    // ── Etkileşim & Tablo Durumları ─────────────────────────────────────
+    // ── Etkileşim, Disabled/Loading & Tablo Durumları ───────────────────
     public Color GridHoverBg => IsDark ? Color.FromArgb(43, 56, 72) : Color.FromArgb(240, 244, 248);         // #2B3848 / #F0F4F8
     public Color GridSelectedBg => IsDark ? Color.FromArgb(73, 51, 44) : Color.FromArgb(255, 240, 233);      // #49332C / #FFF0E9
     public Color FocusRingColor => IsDark ? Color.FromArgb(125, 187, 247) : Color.FromArgb(21, 114, 201);    // #7DBBF7 / #1572C9
@@ -78,15 +78,27 @@ public sealed class DevExpressThemeManager
     public Color GhostBtnHoverBg => IsDark ? Color.FromArgb(38, 51, 67) : Color.FromArgb(233, 238, 244);
     public Color GhostBtnPressedBg => IsDark ? Color.FromArgb(28, 39, 52) : Color.FromArgb(220, 227, 236);
 
-    // ── Tipografi (Segoe UI + Eş Genişlikli Sayısal Consolas) ──────────
-    public static Font UiBodyFont => new("Segoe UI", 9.5f, FontStyle.Regular);
-    public static Font UiSmallFont => new("Segoe UI", 8.5f, FontStyle.Regular);
-    public static Font UiLabelFont => new("Segoe UI", 9f, FontStyle.Bold);
-    public static Font UiSectionFont => new("Segoe UI", 11f, FontStyle.Bold);
-    public static Font UiTitleFont => new("Segoe UI", 16f, FontStyle.Bold);
-    public static Font UiKpiFont => new("Segoe UI", 17f, FontStyle.Bold);
-    public static Font MonoFont => new("Consolas", 9.5f, FontStyle.Regular);
-    public static Font MonoBoldFont => new("Consolas", 9.5f, FontStyle.Bold);
+    // Koyu ve açık temada yüksek okunabilirlikli Disabled & Loading renkleri
+    public Color DisabledBtnBg => IsDark ? Color.FromArgb(36, 48, 63) : Color.FromArgb(237, 241, 245);       // #24303F / #EDF1F5
+    public Color DisabledBtnFg => IsDark ? Color.FromArgb(186, 200, 216) : Color.FromArgb(93, 107, 124);     // #BAC8D8 / #5D6B7C
+    public Color DisabledBtnBorder => IsDark ? Color.FromArgb(62, 78, 98) : Color.FromArgb(207, 215, 224);   // #3E4E62 / #CFD7E0
+    public Color LoadingBtnBg => IsDark ? Color.FromArgb(42, 56, 74) : Color.FromArgb(234, 243, 253);        // #2A384A / #EAF3FD
+    public Color LoadingBtnFg => IsDark ? Color.FromArgb(224, 236, 248) : Color.FromArgb(22, 86, 147);       // #E0ECF8 / #165693
+    public Color LoadingBtnBorder => IsDark ? Color.FromArgb(90, 122, 158) : Color.FromArgb(147, 189, 235);
+
+    // ── Tekil Önbellekli Tipografi (Sıfır GDI Font Sızıntısı) ───────────
+    public static readonly Font UiBodyFont = new("Segoe UI", 9.5f, FontStyle.Regular);
+    public static readonly Font UiBodyBoldFont = new("Segoe UI", 9.5f, FontStyle.Bold);
+    public static readonly Font UiSmallFont = new("Segoe UI", 8.5f, FontStyle.Regular);
+    public static readonly Font UiSmallBoldFont = new("Segoe UI", 8.5f, FontStyle.Bold);
+    public static readonly Font UiButtonFont = new("Segoe UI", 9f, FontStyle.Regular);
+    public static readonly Font UiButtonBoldFont = new("Segoe UI", 9f, FontStyle.Bold);
+    public static readonly Font UiLabelFont = new("Segoe UI", 9f, FontStyle.Bold);
+    public static readonly Font UiSectionFont = new("Segoe UI", 11f, FontStyle.Bold);
+    public static readonly Font UiTitleFont = new("Segoe UI", 16f, FontStyle.Bold);
+    public static readonly Font UiKpiFont = new("Segoe UI", 17f, FontStyle.Bold);
+    public static readonly Font MonoFont = new("Consolas", 9.5f, FontStyle.Regular);
+    public static readonly Font MonoBoldFont = new("Consolas", 9.5f, FontStyle.Bold);
 
     public static int DpiScale(Control control, int logicalPx)
     {

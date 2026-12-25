@@ -164,11 +164,17 @@ public static class BrandAssetProvider
         return bmp;
     }
 
+    private static Icon? _cachedAppIcon;
+
     public static Icon CreateAppIcon()
     {
+        if (_cachedAppIcon is not null)
+            return _cachedAppIcon;
+
         using var bmp = CreateLogoBitmap(32);
         var hIcon = bmp.GetHicon();
-        return Icon.FromHandle(hIcon);
+        _cachedAppIcon = Icon.FromHandle(hIcon);
+        return _cachedAppIcon;
     }
 
     public static byte[] CreateLogoPngBytes(int size = 96)
