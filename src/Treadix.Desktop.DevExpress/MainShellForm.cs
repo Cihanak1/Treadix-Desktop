@@ -3,9 +3,12 @@ using DevExpress.Utils;
 using DevExpress.XtraBars.FluentDesignSystem;
 using DevExpress.XtraBars.Navigation;
 using DevExpress.XtraEditors;
+using DevExpress.XtraEditors.Controls;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Treadix.Desktop.DevExpress.Services;
 using Treadix.Desktop.DevExpress.Views;
+using Treadix.Infrastructure.Database;
 
 namespace Treadix.Desktop.DevExpress;
 
@@ -18,6 +21,13 @@ public sealed class MainShellForm : FluentDesignForm
     private readonly DevExpressThemeManager _themeManager;
     private readonly UserPreferencesStore _preferences;
 
+    private readonly Panel _railHost;
+    private readonly Panel _brandHeader;
+    private readonly Label _lblBrandName;
+    private readonly Panel _userFooter;
+    private readonly Label _lblUserAvatar;
+    private readonly Label _lblUserFullName;
+    private readonly Label _lblUserRole;
     private readonly AccordionControl _accordion;
     private readonly NavigationFrame _navigationFrame;
     private readonly PanelControl _topBar;
@@ -25,10 +35,10 @@ public sealed class MainShellForm : FluentDesignForm
     private readonly LabelControl _lblModuleTitle;
     private readonly LabelControl _lblModuleSubtitle;
     private readonly ButtonEdit _txtGlobalSearch;
+    private readonly SimpleButton _btnRailToggle;
     private readonly SimpleButton _btnThemeToggle;
     private readonly SimpleButton _btnNotifications;
     private readonly LabelControl _lblConnectionStatus;
-    private readonly SimpleButton _btnUserProfile;
     private readonly LabelControl _lblStatusLeft;
     private readonly LabelControl _lblStatusShortcuts;
     private readonly LabelControl _lblStatusClock;
@@ -36,10 +46,16 @@ public sealed class MainShellForm : FluentDesignForm
 
     private readonly Dictionary<string, (NavigationPage Page, BaseModuleControl Control)> _loadedModules = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, AccordionControlElement> _navElements = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _navIconKeys = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Func<IServiceProvider, BaseModuleControl>> _moduleFactories = new(StringComparer.OrdinalIgnoreCase);
-    private BaseModuleControl? _activeModule;
-    public BaseModuleControl? ActiveModuleControl => _activeModule;
 
+    private BaseModuleControl? _activeModule;
+    private string _activeModuleKey = "dashboard";
+    private bool _railCollapsed;
+    private int _cachedProductCount;
+    private int _cachedCriticalCount;
+
+    public BaseModuleControl? ActiveModuleControl => _activeModule;
     public event EventHandler? LogoutRequested;
 
     public MainShellForm(
@@ -69,40 +85,30 @@ public sealed class MainShellForm : FluentDesignForm
         var fluentControl = new FluentDesignFormControl
         {
             Dock = DockStyle.Top,
-            Height = 42,
+            Height = 36,
             FluentDesignForm = this
         };
 
-        var navIcons = BrandAssetProvider.BuildNavigationSvgCollection();
-
-        _accordion = new AccordionControl
+        // ── Kalıcı Antrasit Sol Navigasyon Rayı (Marka + Accordion + Profil) ──
+        _railHost = new Panel
         {
             Dock = DockStyle.Left,
-            Width = 236,
-            AllowItemSelection = true,
-            ShowFilterControl = ShowFilterControl.Never,
-            ScrollBarMode = ScrollBarMode.Auto,
-            OptionsMinimizing = { AllowMinimizeMode = DefaultBoolean.True, State = AccordionControlState.Normal },
-            HtmlImages = navIcons
+            Width = 232,
+            BackColor = _themeManager.RailBackground
         };
-        _accordion.Appearance.Group.Normal.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
-        _accordion.Appearance.Item.Normal.Font = new Font("Segoe UI", 9.5f, FontStyle.Regular);
-        _accordion.Appearance.Item.Hovered.Font = new Font("Segoe UI", 9.5f, FontStyle.Regular);
-        _accordion.Appearance.Item.Pressed.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-        _accordion.ElementClick += OnAccordionElementClick;
 
-        // Brand Header inside FluentDesignFormControl
-        var brandPanel = new PanelControl
+        // Marka Alanı
+        _brandHeader = new Panel
         {
-            Dock = DockStyle.Left,
-            Width = 236,
-            BorderStyle = BorderStyles.NoBorder
+            Dock = DockStyle.Top,
+            Height = 56,
+            BackColor = _themeManager.RailBackground,
+            Padding = new Padding(14, 12, 12, 10)
         };
         var picLogo = new PictureEdit
         {
-            Image = BrandAssetProvider.CreateLogoBitmap(24),
-            Size = new Size(26, 26),
-            Location = new Point(12, 8),
+            Size = new Size(28, 24),
+            Location = new Point(14, 15),
             Properties =
             {
                 BorderStyle = BorderStyles.NoBorder,
@@ -111,56 +117,145 @@ public sealed class MainShellForm : FluentDesignForm
                 SizeMode = PictureSizeMode.Zoom
             }
         };
+        picLogo.SvgImage = BrandAssetProvider.CreateLogoSvg();
         picLogo.BackColor = Color.Transparent;
-        var lblBrand = new LabelControl
-        {
-            Text = "TREADIX ERP",
-            Font = new Font("Segoe UI", 11f, FontStyle.Bold),
-            Location = new Point(44, 10),
-            AutoSizeMode = LabelAutoSizeMode.Default
-        };
-        lblBrand.Appearance.ForeColor = _themeManager.AccentPrimary;
-        brandPanel.Controls.Add(picLogo);
-        brandPanel.Controls.Add(lblBrand);
 
-        // Top Action Bar (2-column TableLayoutPanel: Col 0 fills title/subtitle, Col 1 autosizes right actions)
+        _lblBrandName = new Label
+        {
+            Text = "TREADIX",
+            Font = new Font("Segoe UI", 13f, FontStyle.Bold | FontStyle.Italic),
+            ForeColor = Color.White,
+            AutoSize = true,
+            Location = new Point(48, 14),
+            BackColor = Color.Transparent
+        };
+        _brandHeader.Controls.Add(picLogo);
+        _brandHeader.Controls.Add(_lblBrandName);
+
+        // Kullanıcı Profil Alt Alanı (Sol Ray Altı)
+        _userFooter = new Panel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 58,
+            BackColor = _themeManager.RailSurface,
+            Cursor = Cursors.Hand,
+            Padding = new Padding(12, 10, 12, 10)
+        };
+        _lblUserAvatar = new Label
+        {
+            Text = "SY",
+            Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+            ForeColor = Color.White,
+            BackColor = Color.FromArgb(46, 65, 88),
+            TextAlign = ContentAlignment.MiddleCenter,
+            Size = new Size(34, 34),
+            Location = new Point(12, 12),
+            Cursor = Cursors.Hand
+        };
+        _lblUserFullName = new Label
+        {
+            Text = "Sistem Yöneticisi",
+            Font = new Font("Segoe UI", 9f, FontStyle.Bold),
+            ForeColor = _themeManager.RailText,
+            AutoSize = false,
+            Size = new Size(164, 18),
+            Location = new Point(54, 11),
+            AutoEllipsis = true,
+            BackColor = Color.Transparent,
+            Cursor = Cursors.Hand
+        };
+        _lblUserRole = new Label
+        {
+            Text = "Yönetici",
+            Font = new Font("Segoe UI", 8f, FontStyle.Regular),
+            ForeColor = _themeManager.RailMuted,
+            AutoSize = false,
+            Size = new Size(164, 16),
+            Location = new Point(54, 29),
+            AutoEllipsis = true,
+            BackColor = Color.Transparent,
+            Cursor = Cursors.Hand
+        };
+        _userFooter.Controls.Add(_lblUserAvatar);
+        _userFooter.Controls.Add(_lblUserFullName);
+        _userFooter.Controls.Add(_lblUserRole);
+        _userFooter.Click += (_, _) => ShowUserMenu();
+        _lblUserAvatar.Click += (_, _) => ShowUserMenu();
+        _lblUserFullName.Click += (_, _) => ShowUserMenu();
+        _lblUserRole.Click += (_, _) => ShowUserMenu();
+
+        // Accordion Navigasyon Ağacı
+        _accordion = new AccordionControl
+        {
+            Dock = DockStyle.Fill,
+            AllowItemSelection = true,
+            ShowFilterControl = ShowFilterControl.Never,
+            ScrollBarMode = ScrollBarMode.Auto,
+            BorderStyle = BorderStyles.NoBorder,
+            OptionsMinimizing = { AllowMinimizeMode = DefaultBoolean.True, State = AccordionControlState.Normal }
+        };
+        _accordion.LookAndFeel.UseDefaultLookAndFeel = false;
+        _accordion.LookAndFeel.Style = global::DevExpress.LookAndFeel.LookAndFeelStyle.Flat;
+        _accordion.Appearance.AccordionControl.BackColor = _themeManager.RailBackground;
+        _accordion.Appearance.AccordionControl.Options.UseBackColor = true;
+        _accordion.Appearance.Group.Normal.Font = new Font("Segoe UI", 7.8f, FontStyle.Bold);
+        _accordion.Appearance.Item.Normal.Font = new Font("Segoe UI", 9.3f, FontStyle.Regular);
+        _accordion.Appearance.Item.Hovered.Font = new Font("Segoe UI", 9.3f, FontStyle.Regular);
+        _accordion.Appearance.Item.Pressed.Font = new Font("Segoe UI", 9.3f, FontStyle.Bold);
+        _accordion.ElementClick += OnAccordionElementClick;
+
+        _railHost.Controls.Add(_accordion);
+        _railHost.Controls.Add(_brandHeader);
+        _railHost.Controls.Add(_userFooter);
+
+        // ── Üst Komut & Arama Çubuğu ──
         _topBar = new PanelControl
         {
             Dock = DockStyle.Top,
-            Height = 70,
+            Height = 62,
             BorderStyle = BorderStyles.NoBorder,
-            Padding = new Padding(16, 6, 16, 6)
+            Padding = new Padding(12, 8, 14, 8)
         };
 
         var topGrid = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 2,
+            ColumnCount = 3,
             RowCount = 1,
             BackColor = Color.Transparent
         };
+        topGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 42));
         topGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         topGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
+        _btnRailToggle = TreadixButtonStyles.CreateButton(
+            string.Empty,
+            ButtonVariant.Icon,
+            (_, _) => ToggleRailCollapse(),
+            iconKey: "menu",
+            width: 34,
+            tooltip: "Menüyü daralt / genişlet");
+        _btnRailToggle.Margin = new Padding(0, 6, 6, 0);
 
         var titleStack = new Panel
         {
             Dock = DockStyle.Fill,
-            Padding = new Padding(0, 2, 12, 0),
+            Padding = new Padding(4, 0, 12, 0),
             BackColor = Color.Transparent
         };
         _lblModuleTitle = new LabelControl
         {
-            Text = "Kontrol Paneli",
+            Text = "Genel Bakış",
             Font = DevExpressThemeManager.UiTitleFont,
             Dock = DockStyle.Top,
             AutoSizeMode = LabelAutoSizeMode.Vertical
         };
         _lblModuleSubtitle = new LabelControl
         {
-            Text = "Treadix Kurumsal Lastik ve Depo Yönetimi",
-            Font = new Font("Segoe UI", 8.5f, FontStyle.Regular),
+            Text = "Treadix Otomotiv Lastik & Çoklu Depo Operasyonları",
+            Font = new Font("Segoe UI", 8.4f, FontStyle.Regular),
             Dock = DockStyle.Top,
-            Height = 20,
+            Height = 18,
             AutoSizeMode = LabelAutoSizeMode.None,
             Appearance = { TextOptions = { Trimming = Trimming.EllipsisCharacter, VAlignment = VertAlignment.Center } }
         };
@@ -173,19 +268,21 @@ public sealed class MainShellForm : FluentDesignForm
             AutoSize = true,
             WrapContents = false,
             FlowDirection = FlowDirection.LeftToRight,
-            Padding = new Padding(0, 10, 0, 0),
+            Padding = new Padding(0, 6, 0, 0),
             BackColor = Color.Transparent
         };
 
         _txtGlobalSearch = new ButtonEdit
         {
-            Width = 230,
-            Height = 30,
+            Width = 250,
+            Height = 32,
             Margin = new Padding(0, 0, 8, 0)
         };
-        _txtGlobalSearch.Properties.NullValuePrompt = "Modül veya kayıt ara (Ctrl+K)...";
+        _txtGlobalSearch.Properties.NullValuePrompt = "Ürün, barkod veya modül ara (Ctrl+K)...";
         _txtGlobalSearch.Properties.NullValuePromptShowForEmptyValue = true;
-        _txtGlobalSearch.Properties.Buttons[0].Caption = "Ara";
+        _txtGlobalSearch.Properties.Buttons[0].Kind = ButtonPredefines.Search;
+        _txtGlobalSearch.Properties.Buttons[0].ToolTip = "Genel arama (Ctrl+K)";
+        GridStyleHelper.StyleEditor(_txtGlobalSearch, "Ürün, ebat, barkod veya modül adı arayın (Ctrl+K)");
         _txtGlobalSearch.KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.Enter)
@@ -193,113 +290,108 @@ public sealed class MainShellForm : FluentDesignForm
                 e.SuppressKeyPress = true;
                 ExecuteGlobalSearch(_txtGlobalSearch.Text);
             }
+            else if (e.KeyCode == Keys.Escape)
+            {
+                _txtGlobalSearch.Text = string.Empty;
+                _activeModule?.ApplyGlobalSearch(string.Empty);
+                e.SuppressKeyPress = true;
+            }
         };
         _txtGlobalSearch.ButtonClick += (_, _) => ExecuteGlobalSearch(_txtGlobalSearch.Text);
 
         _lblConnectionStatus = new LabelControl
         {
             AutoSizeMode = LabelAutoSizeMode.None,
-            Size = new Size(118, 28),
+            Size = new Size(106, 30),
             Margin = new Padding(0, 1, 8, 0),
             Appearance =
             {
                 TextOptions = { HAlignment = HorzAlignment.Center, VAlignment = VertAlignment.Center },
-                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold)
+                Font = new Font("Segoe UI", 8.3f, FontStyle.Bold)
             }
         };
 
-        _btnThemeToggle = new SimpleButton
-        {
-            Text = "Koyu Tema",
-            Width = 96,
-            Height = 30,
-            Margin = new Padding(0, 0, 8, 0)
-        };
-        _btnThemeToggle.Click += (_, _) => _themeManager.ToggleTheme();
+        _btnNotifications = TreadixButtonStyles.CreateButton(
+            "Uyarılar",
+            ButtonVariant.Secondary,
+            (_, _) => ShowNotificationsDialog(),
+            iconKey: "bell",
+            width: 102,
+            tooltip: "Stok uyarıları ve son sistem bildirimleri");
 
-        _btnNotifications = new SimpleButton
-        {
-            Text = "Bildirimler",
-            Width = 88,
-            Height = 30,
-            Margin = new Padding(0, 0, 8, 0)
-        };
-        _btnNotifications.Click += (_, _) => ShowNotificationsDialog();
-
-        _btnUserProfile = new SimpleButton
-        {
-            Text = "admin (Yönetici)",
-            Width = 148,
-            Height = 30,
-            Margin = new Padding(0, 0, 0, 0)
-        };
-        _btnUserProfile.Click += (_, _) => ShowUserMenu();
+        _btnThemeToggle = TreadixButtonStyles.CreateButton(
+            string.Empty,
+            ButtonVariant.Icon,
+            (_, _) => _themeManager.ToggleTheme(),
+            iconKey: "moon",
+            width: 34,
+            tooltip: "Açık / Koyu tema değiştir");
+        _btnThemeToggle.Margin = new Padding(0, 0, 0, 0);
 
         rightActions.Controls.Add(_txtGlobalSearch);
         rightActions.Controls.Add(_lblConnectionStatus);
-        rightActions.Controls.Add(_btnThemeToggle);
         rightActions.Controls.Add(_btnNotifications);
-        rightActions.Controls.Add(_btnUserProfile);
+        rightActions.Controls.Add(_btnThemeToggle);
 
-        topGrid.Controls.Add(titleStack, 0, 0);
-        topGrid.Controls.Add(rightActions, 1, 0);
+        topGrid.Controls.Add(_btnRailToggle, 0, 0);
+        topGrid.Controls.Add(titleStack, 1, 0);
+        topGrid.Controls.Add(rightActions, 2, 0);
         _topBar.Controls.Add(topGrid);
 
-        // Navigation Frame (Main Content Host)
+        // ── Ana İçerik Alanı (NavigationFrame) ──
         _navigationFrame = new NavigationFrame
         {
             Dock = DockStyle.Fill,
             AllowTransitionAnimation = DefaultBoolean.False
         };
 
-        // Status Bar
+        // ── Native Alt Durum Çubuğu ──
         _statusBar = new PanelControl
         {
             Dock = DockStyle.Bottom,
             Height = 28,
-            BorderStyle = BorderStyles.Simple,
-            Padding = new Padding(12, 3, 12, 3)
+            BorderStyle = BorderStyles.NoBorder,
+            Padding = new Padding(14, 4, 14, 4)
         };
 
         _lblStatusLeft = new LabelControl
         {
             Dock = DockStyle.Left,
             AutoSizeMode = LabelAutoSizeMode.Default,
-            Text = "Hazır",
-            Font = new Font("Segoe UI", 8.5f)
+            Text = "● Hazır",
+            Font = new Font("Segoe UI", 8.3f)
         };
         _lblStatusClock = new LabelControl
         {
             Dock = DockStyle.Right,
             AutoSizeMode = LabelAutoSizeMode.Default,
             Text = DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss"),
-            Font = new Font("Consolas", 8.5f)
+            Font = new Font("Consolas", 8.4f)
         };
         _lblStatusShortcuts = new LabelControl
         {
             Dock = DockStyle.Fill,
             AutoSizeMode = LabelAutoSizeMode.None,
-            Text = "F5: Yenile   |   Ctrl+K: Ara   |   Ctrl+N: Yeni   |   Ctrl+P: Yazdır/PDF",
+            Text = "F1: Kısayollar  |  F2: Satış  |  F3: Alış  |  Ctrl+K: Ara  |  F5: Yenile",
             Appearance = { TextOptions = { HAlignment = HorzAlignment.Center, VAlignment = VertAlignment.Center } },
-            Font = new Font("Segoe UI", 8.2f)
+            Font = new Font("Segoe UI", 8.1f)
         };
 
         _statusBar.Controls.Add(_lblStatusShortcuts);
         _statusBar.Controls.Add(_lblStatusLeft);
         _statusBar.Controls.Add(_lblStatusClock);
 
-        // Main container
+        // ── FluentDesignForm Yerleşimi ──
         var container = new FluentDesignFormContainer { Dock = DockStyle.Fill };
         container.Controls.Add(_navigationFrame);
         container.Controls.Add(_topBar);
         container.Controls.Add(_statusBar);
 
-        NavigationControl = _accordion;
+        ControlContainer = container;
         FluentDesignFormControl = fluentControl;
 
-        fluentControl.Controls.Add(brandPanel);
         Controls.Add(container);
-        Controls.Add(_accordion);
+        Controls.Add(_railHost);
         Controls.Add(fluentControl);
 
         RegisterDefaultModuleFactories();
@@ -316,7 +408,11 @@ public sealed class MainShellForm : FluentDesignForm
         ApplyThemeVisuals();
         UpdateHeaderState();
 
-        Load += async (_, _) => await NavigateToModuleAsync("dashboard");
+        Load += async (_, _) =>
+        {
+            await RefreshShellCountersAsync();
+            await NavigateToModuleAsync("dashboard");
+        };
     }
 
     public void RegisterModuleFactory(string key, Func<IServiceProvider, BaseModuleControl> factory)
@@ -329,7 +425,7 @@ public sealed class MainShellForm : FluentDesignForm
         _moduleFactories["dashboard"] = sp =>
         {
             var dv = sp.GetRequiredService<Views.Dashboard.DashboardView>();
-            dv.NavigateRequested += async (_, target) => await NavigateToModuleAsync(target);
+            dv.NavigateRequested += async (_, target) => await HandleDashboardNavigationAsync(target);
             return dv;
         };
         _moduleFactories["products"] = sp => sp.GetRequiredService<Views.Products.ProductCatalogView>();
@@ -346,10 +442,34 @@ public sealed class MainShellForm : FluentDesignForm
         _moduleFactories["settings"] = sp => sp.GetRequiredService<Views.Settings.SettingsView>();
     }
 
+    private async Task HandleDashboardNavigationAsync(string target)
+    {
+        if (target == "new-sale")
+        {
+            await NavigateToModuleAsync("sales");
+            _activeModule?.OnNewRequested();
+            return;
+        }
+        if (target == "new-purchase")
+        {
+            await NavigateToModuleAsync("purchases");
+            _activeModule?.OnNewRequested();
+            return;
+        }
+        if (target == "new-product")
+        {
+            await NavigateToModuleAsync("products");
+            _activeModule?.OnNewRequested();
+            return;
+        }
+        await NavigateToModuleAsync(target);
+    }
+
     private void BuildNavigationTree()
     {
         _accordion.Elements.Clear();
         _navElements.Clear();
+        _navIconKeys.Clear();
 
         AccordionControlElement AddGroup(string text)
         {
@@ -365,34 +485,44 @@ public sealed class MainShellForm : FluentDesignForm
                 Text = text,
                 Tag = key
             };
-            item.ImageOptions.SvgImage = BrandAssetProvider.CreateStrokeIcon(iconKey);
-            item.ImageOptions.SvgImageSize = new Size(16, 16);
+            item.ImageOptions.SvgImage = BrandAssetProvider.GetIcon(iconKey, _themeManager.RailText);
+            item.ImageOptions.SvgImageSize = new Size(17, 17);
             group.Elements.Add(item);
             _navElements[key] = item;
+            _navIconKeys[key] = iconKey;
         }
 
-        var gGenel = AddGroup("GENEL");
-        AddItem(gGenel, "dashboard", "Kontrol Paneli", "dashboard");
+        // B Tasarımı — 3 Ana Grup
+        var gOps = AddGroup("OPERASYON");
+        AddItem(gOps, "dashboard", "Genel Bakış", "home");
+        AddItem(gOps, "products", "Lastik Kataloğu", "tire");
+        AddItem(gOps, "stock", "Stok Yönetimi", "box");
+        AddItem(gOps, "warehouses", "Depo ve Transfer", "transfer");
+        AddItem(gOps, "inventory", "Stok Sayımı", "count");
 
-        var gStok = AddGroup("STOK VE ÜRÜN");
-        AddItem(gStok, "products", "Ürün Kataloğu", "product");
-        AddItem(gStok, "stock", "Stok Yönetimi", "stock");
-        AddItem(gStok, "warehouses", "Depo ve Transfer", "transfer");
-        AddItem(gStok, "inventory", "Fiziksel Sayım", "inventory");
+        var gTicari = AddGroup("TİCARİ İŞLEMLER");
+        AddItem(gTicari, "sales", "Satış Belgeleri", "sale");
+        AddItem(gTicari, "purchases", "Alış Belgeleri", "purchase");
+        AddItem(gTicari, "finance", "Finans ve Cari", "wallet");
 
-        var gOps = AddGroup("OPERASYON VE FİNANS");
-        AddItem(gOps, "sales", "Satış İşlemleri", "sales");
-        AddItem(gOps, "purchases", "Alış İşlemleri", "purchase");
-        AddItem(gOps, "finance", "Cari Hesap & Finans", "finance");
-        AddItem(gOps, "masterdata", "Ana Veri (6 Modül)", "masterdata");
+        var gArac = AddGroup("YÖNETİM VE ARAÇLAR");
+        AddItem(gArac, "masterdata", "Tanımlar (Ana Veri)", "master");
+        AddItem(gArac, "hardware", "Barkod ve Etiket", "barcode");
+        AddItem(gArac, "ai", "Yapay Zekâ Asistanı", "assistant");
+        AddItem(gArac, "admin", "Yönetim Merkezi", "admin");
+        AddItem(gArac, "settings", "Ayarlar", "settings");
+    }
 
-        var gAi = AddGroup("YAPAY ZEKÂ");
-        AddItem(gAi, "ai", "Treadix AI Asistan", "ai");
-
-        var gSistem = AddGroup("SİSTEM");
-        AddItem(gSistem, "hardware", "Barkod ve Etiket", "hardware");
-        AddItem(gSistem, "admin", "Kullanıcı & Güvenlik", "admin");
-        AddItem(gSistem, "settings", "Ayarlar & Hakkında", "settings");
+    private void ToggleRailCollapse()
+    {
+        _railCollapsed = !_railCollapsed;
+        _railHost.Width = _railCollapsed ? 62 : 232;
+        _lblBrandName.Visible = !_railCollapsed;
+        _lblUserFullName.Visible = !_railCollapsed;
+        _lblUserRole.Visible = !_railCollapsed;
+        _accordion.OptionsMinimizing.State = _railCollapsed
+            ? AccordionControlState.Minimized
+            : AccordionControlState.Normal;
     }
 
     private async void OnAccordionElementClick(object? sender, ElementClickEventArgs e)
@@ -407,8 +537,11 @@ public sealed class MainShellForm : FluentDesignForm
         if (!_moduleFactories.TryGetValue(key, out var factory))
             return;
 
+        _activeModuleKey = key;
         if (_navElements.TryGetValue(key, out var navEl))
             _accordion.SelectedElement = navEl;
+
+        RefreshNavigationIconHighlights();
 
         if (!_loadedModules.TryGetValue(key, out var entry))
         {
@@ -424,7 +557,7 @@ public sealed class MainShellForm : FluentDesignForm
         _activeModule = entry.Control;
         _lblModuleTitle.Text = entry.Control.ModuleTitle;
         _lblModuleSubtitle.Text = entry.Control.ModuleSubtitle;
-        _lblStatusLeft.Text = $"Modül: {entry.Control.ModuleTitle}  |  Kullanıcı: {_session.FullName} ({TurkishDisplayLocalizer.RoleDisplayName(_session.RoleName)})";
+        UpdateStatusBarLeft();
 
         try
         {
@@ -433,6 +566,50 @@ public sealed class MainShellForm : FluentDesignForm
         catch (Exception ex)
         {
             _notifications.Error(entry.Control.ModuleTitle, $"Veri yenileme hatası: {ex.Message}");
+        }
+    }
+
+    private void RefreshNavigationIconHighlights()
+    {
+        foreach (var (key, el) in _navElements)
+        {
+            if (!_navIconKeys.TryGetValue(key, out var iconKey)) continue;
+            var isSelected = string.Equals(key, _activeModuleKey, StringComparison.OrdinalIgnoreCase);
+            var iconColor = isSelected ? _themeManager.AccentPrimary : _themeManager.RailText;
+            el.ImageOptions.SvgImage = BrandAssetProvider.GetIcon(iconKey, iconColor);
+        }
+    }
+
+    private async Task RefreshShellCountersAsync()
+    {
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<TreadixDbContext>();
+            _cachedProductCount = await db.Products.AsNoTracking().CountAsync(p => p.Active);
+            var stockByProduct = await db.Stocks.AsNoTracking()
+                .GroupBy(s => s.ProductId)
+                .Select(g => new { g.Key, Qty = g.Sum(x => x.Quantity) })
+                .ToDictionaryAsync(x => x.Key, x => x.Qty);
+            var activeProducts = await db.Products.AsNoTracking()
+                .Where(p => p.Active)
+                .Select(p => new { p.Id, p.MinimumStock })
+                .ToListAsync();
+            _cachedCriticalCount = activeProducts.Count(p =>
+            {
+                var q = stockByProduct.GetValueOrDefault(p.Id, 0);
+                return q <= p.MinimumStock || q <= 4;
+            });
+
+            if (!IsDisposed)
+            {
+                _btnNotifications.Text = _cachedCriticalCount > 0 ? $"Uyarı ({_cachedCriticalCount})" : "Uyarılar";
+                UpdateStatusBarLeft();
+            }
+        }
+        catch
+        {
+            // Kabuk sayaçları opsiyoneldir.
         }
     }
 
@@ -447,7 +624,6 @@ public sealed class MainShellForm : FluentDesignForm
             return;
         }
 
-        // Hızlı modül geçişi kontrolü
         foreach (var (key, el) in _navElements)
         {
             if (el.Text.Contains(q, StringComparison.OrdinalIgnoreCase))
@@ -462,14 +638,61 @@ public sealed class MainShellForm : FluentDesignForm
 
     private void ApplyThemeVisuals()
     {
-        _btnThemeToggle.Text = _themeManager.IsDark ? "Açık Tema" : "Koyu Tema";
+        // Antrasit Sol Ray (Açık ve Koyu temada tutarlı otomotiv kimliği)
+        _railHost.BackColor = _themeManager.RailBackground;
+        _brandHeader.BackColor = _themeManager.RailBackground;
+        _userFooter.BackColor = _themeManager.RailSurface;
+        _lblUserFullName.ForeColor = _themeManager.RailText;
+        _lblUserRole.ForeColor = _themeManager.RailMuted;
+
+        _accordion.Appearance.AccordionControl.BackColor = _themeManager.RailBackground;
+        _accordion.Appearance.AccordionControl.Options.UseBackColor = true;
+
+        _accordion.Appearance.Group.Normal.BackColor = _themeManager.RailBackground;
+        _accordion.Appearance.Group.Normal.ForeColor = _themeManager.RailMuted;
+        _accordion.Appearance.Group.Normal.Options.UseBackColor = true;
+        _accordion.Appearance.Group.Normal.Options.UseForeColor = true;
+        _accordion.Appearance.Group.Hovered.BackColor = _themeManager.RailBackground;
+        _accordion.Appearance.Group.Hovered.ForeColor = _themeManager.RailText;
+        _accordion.Appearance.Group.Hovered.Options.UseBackColor = true;
+        _accordion.Appearance.Group.Hovered.Options.UseForeColor = true;
+
+        _accordion.Appearance.Item.Normal.BackColor = _themeManager.RailBackground;
+        _accordion.Appearance.Item.Normal.ForeColor = _themeManager.RailText;
+        _accordion.Appearance.Item.Normal.Options.UseBackColor = true;
+        _accordion.Appearance.Item.Normal.Options.UseForeColor = true;
+
+        _accordion.Appearance.Item.Hovered.BackColor = _themeManager.RailHover;
+        _accordion.Appearance.Item.Hovered.ForeColor = Color.White;
+        _accordion.Appearance.Item.Hovered.Options.UseBackColor = true;
+        _accordion.Appearance.Item.Hovered.Options.UseForeColor = true;
+
+        _accordion.Appearance.Item.Pressed.BackColor = _themeManager.RailSelected;
+        _accordion.Appearance.Item.Pressed.ForeColor = Color.White;
+        _accordion.Appearance.Item.Pressed.Options.UseBackColor = true;
+        _accordion.Appearance.Item.Pressed.Options.UseForeColor = true;
+
+        RefreshNavigationIconHighlights();
+
+        // Üst Çubuk & Alt Durum Çubuğu
+        _topBar.Appearance.BackColor = _themeManager.SurfacePanel;
+        _topBar.Appearance.Options.UseBackColor = true;
+        _statusBar.Appearance.BackColor = _themeManager.SurfacePanel;
+        _statusBar.Appearance.Options.UseBackColor = true;
+
+        _lblModuleTitle.Appearance.ForeColor = _themeManager.TextPrimary;
         _lblModuleSubtitle.Appearance.ForeColor = _themeManager.TextMuted;
+        _lblStatusLeft.Appearance.ForeColor = _themeManager.TextSecondary;
         _lblStatusShortcuts.Appearance.ForeColor = _themeManager.TextMuted;
+        _lblStatusClock.Appearance.ForeColor = _themeManager.TextMuted;
+
+        TreadixButtonStyles.ApplyStyle(_btnThemeToggle, ButtonVariant.Icon, _themeManager.IsDark ? "sun" : "moon");
+        _btnThemeToggle.ToolTip = _themeManager.IsDark ? "Açık temaya geç (WXI)" : "Koyu temaya geç (WXI Darkness)";
 
         var isDemo = _preferences.Current.DemoMode;
-        _lblConnectionStatus.Text = isDemo ? "Demo Modu" : "PostgreSQL";
-        _lblConnectionStatus.Appearance.BackColor = isDemo ? _themeManager.StatusInfoBg : _themeManager.StatusSuccessBg;
-        _lblConnectionStatus.Appearance.ForeColor = isDemo ? _themeManager.StatusInfo : _themeManager.StatusSuccess;
+        _lblConnectionStatus.Text = isDemo ? "● Demo Modu" : "● PostgreSQL";
+        _lblConnectionStatus.Appearance.BackColor = isDemo ? _themeManager.StatusWarningBg : _themeManager.StatusSuccessBg;
+        _lblConnectionStatus.Appearance.ForeColor = isDemo ? _themeManager.StatusWarning : _themeManager.StatusSuccess;
         _lblConnectionStatus.Appearance.Options.UseBackColor = true;
         _lblConnectionStatus.Appearance.Options.UseForeColor = true;
     }
@@ -477,24 +700,63 @@ public sealed class MainShellForm : FluentDesignForm
     public void UpdateHeaderState()
     {
         var roleTr = TurkishDisplayLocalizer.RoleDisplayName(_session.RoleName);
-        _btnUserProfile.Text = $"{_session.Username} ({roleTr})";
+        var fullName = string.IsNullOrWhiteSpace(_session.FullName) ? _session.Username : _session.FullName;
+        var initials = string.Concat(fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
+        _lblUserAvatar.Text = string.IsNullOrEmpty(initials) ? "TR" : initials;
+        _lblUserFullName.Text = fullName;
+        _lblUserRole.Text = roleTr;
+
         ApplyThemeVisuals();
-        if (_activeModule is not null)
-        {
-            _lblStatusLeft.Text = $"Modül: {_activeModule.ModuleTitle}  |  Kullanıcı: {_session.FullName} ({roleTr})";
-        }
+        UpdateStatusBarLeft();
+    }
+
+    private void UpdateStatusBarLeft()
+    {
+        var modeText = _preferences.Current.DemoMode ? "SQLite Demo" : "PostgreSQL";
+        var modTitle = _activeModule?.ModuleTitle ?? "Genel Bakış";
+        var prodPart = _cachedProductCount > 0 ? $"  |  {_cachedProductCount:N0} aktif ürün" : string.Empty;
+        _lblStatusLeft.Text = $"● {modeText}  |  {modTitle}{prodPart}";
     }
 
     private void ShowNotificationsDialog()
     {
-        if (_notifications.History.Count == 0)
+        var sb = new System.Text.StringBuilder();
+        if (_cachedCriticalCount > 0)
         {
-            XtraMessageBox.Show(this, "Henüz kayıtlı bildirim bulunmuyor.", "Bildirimler", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            return;
+            sb.AppendLine($"Kritik Stok Uyarısı: {_cachedCriticalCount} ürün belirlenen asgari seviyenin altında.");
+            sb.AppendLine();
         }
 
-        var lines = _notifications.History.Take(15).Select(h => $"[{h.Time:HH:mm:ss}] ({h.Level}) {h.Title}: {h.Message}");
-        XtraMessageBox.Show(this, string.Join(Environment.NewLine, lines), "Son Bildirimler", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        if (_notifications.History.Count == 0)
+        {
+            sb.AppendLine("Oturum süresince kayıtlı ek bildirim bulunmuyor.");
+        }
+        else
+        {
+            sb.AppendLine("Son Oturum Bildirimleri:");
+            foreach (var h in _notifications.History.Take(12))
+                sb.AppendLine($"[{h.Time:HH:mm:ss}] ({h.Level}) {h.Title}: {h.Message}");
+        }
+
+        XtraMessageBox.Show(this, sb.ToString().Trim(), "Bildirimler ve Stok Uyarıları", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    private void ShowShortcutsDialog()
+    {
+        const string help =
+            "Treadix Klavye Kısayolları\n\n" +
+            "Ctrl+K / Ctrl+F : Genel arama kutusuna odaklan\n" +
+            "F1              : Kısayol yardımı\n" +
+            "F2              : Yeni satış belgesi\n" +
+            "F3              : Yeni alış belgesi\n" +
+            "F4              : Yeni lastik / ürün ekle\n" +
+            "F5              : Aktif modül verilerini yenile\n" +
+            "F6              : Yapay Zekâ Asistanı\n" +
+            "Ctrl+N          : Aktif modülde yeni kayıt\n" +
+            "Ctrl+E          : Seçili kaydı düzenle\n" +
+            "Ctrl+P          : Yazdır / PDF dışa aktar\n" +
+            "Esc             : Açık modal pencereyi kapat";
+        XtraMessageBox.Show(this, help, "Klavye Kısayolları", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     private void ShowUserMenu()
@@ -510,8 +772,23 @@ public sealed class MainShellForm : FluentDesignForm
     {
         switch (keyData)
         {
+            case Keys.F1:
+                ShowShortcutsDialog();
+                return true;
+            case Keys.F2:
+                _ = HandleDashboardNavigationAsync("new-sale");
+                return true;
+            case Keys.F3:
+                _ = HandleDashboardNavigationAsync("new-purchase");
+                return true;
+            case Keys.F4:
+                _ = HandleDashboardNavigationAsync("new-product");
+                return true;
             case Keys.F5:
                 if (_activeModule is not null) _ = _activeModule.RefreshDataAsync();
+                return true;
+            case Keys.F6:
+                _ = NavigateToModuleAsync("ai");
                 return true;
             case Keys.Control | Keys.K:
             case Keys.Control | Keys.F:
