@@ -29,11 +29,11 @@ public sealed class PurchaseDocumentView : BaseModuleControl
     {
         var toolbar = GridStyleHelper.CreateToolbarPanel(48);
         var flow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
-        flow.Controls.Add(GridStyleHelper.CreateToolbarButton("Yeni Alış", (_, _) => OnNewRequested(), primary: true, width: 106));
-        flow.Controls.Add(GridStyleHelper.CreateToolbarButton("Alışı Onayla", async (_, _) => await ConfirmSelectedAsync(), width: 112));
-        flow.Controls.Add(GridStyleHelper.CreateToolbarButton("Alışı İptal Et", async (_, _) => await CancelSelectedAsync(), width: 112));
-        flow.Controls.Add(GridStyleHelper.CreateToolbarButton("PDF Belge", async (_, _) => await ExportPdfAsync(), width: 102));
-        flow.Controls.Add(GridStyleHelper.CreateToolbarButton("Yenile", async (_, _) => await RefreshDataAsync(), width: 78));
+        flow.Controls.Add(TreadixButtonStyles.CreateButton("Yeni Alış", ButtonVariant.Purchase, (_, _) => OnNewRequested(), "purchase", 118, "Yeni alış belgesi oluştur (F3)"));
+        flow.Controls.Add(TreadixButtonStyles.CreateButton("Alışı Onayla", ButtonVariant.Secondary, async (s, _) => await TreadixButtonStyles.RunAsync((SimpleButton)s!, ConfirmSelectedAsync, "Onaylanıyor..."), "check", 124, "Seçili alışı onayla ve stoğa ekle"));
+        flow.Controls.Add(TreadixButtonStyles.CreateButton("Alışı İptal Et", ButtonVariant.Danger, async (s, _) => await TreadixButtonStyles.RunAsync((SimpleButton)s!, CancelSelectedAsync, "İptal ediliyor..."), "close", 126, "Seçili alışı iptal et ve stoğu geri al"));
+        flow.Controls.Add(TreadixButtonStyles.CreateButton("PDF Belge", ButtonVariant.Secondary, async (s, _) => await TreadixButtonStyles.RunAsync((SimpleButton)s!, ExportPdfAsync, "Hazırlanıyor..."), "file", 114, "Seçili alış belgesini PDF olarak kaydet"));
+        flow.Controls.Add(TreadixButtonStyles.CreateButton("Yenile", ButtonVariant.Ghost, async (_, _) => await RefreshDataAsync(), "refresh", 92, "Alış listesini yenile (F5)"));
         toolbar.Controls.Add(flow);
 
         GridStyleHelper.ConfigureEnterpriseGrid(_grid, _view);

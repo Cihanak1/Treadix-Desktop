@@ -44,6 +44,7 @@ public sealed class SalesEditorForm : XtraForm
         MinimumSize = new Size(920, 540);
         StartPosition = FormStartPosition.CenterParent;
         AutoScaleMode = AutoScaleMode.Dpi;
+        GridStyleHelper.EnableEscapeToClose(this);
 
         BuildUi();
         Load += async (_, _) => await LoadLookupsAsync();
@@ -110,8 +111,8 @@ public sealed class SalesEditorForm : XtraForm
         row2.Controls.Add(_spQty);
         row2.Controls.Add(new LabelControl { Text = "İsk%:", Margin = new Padding(8, 7, 4, 0) });
         row2.Controls.Add(_spDiscount);
-        row2.Controls.Add(GridStyleHelper.CreateToolbarButton("Kalem Ekle", (_, _) => AddSelectedProductLine(), primary: true, width: 100));
-        row2.Controls.Add(GridStyleHelper.CreateToolbarButton("Satır Sil", (_, _) => RemoveSelectedLine(), width: 88));
+        row2.Controls.Add(TreadixButtonStyles.CreateButton("Kalem Ekle", ButtonVariant.Secondary, (_, _) => AddSelectedProductLine(), "plus", 112, "Seçili ürünü belgeye ekle"));
+        row2.Controls.Add(TreadixButtonStyles.CreateButton("Satır Sil", ButtonVariant.Danger, (_, _) => RemoveSelectedLine(), "trash", 102, "Seçili kalemi belgeden çıkar"));
 
         header.Controls.Add(row2);
         header.Controls.Add(row1);
@@ -130,9 +131,12 @@ public sealed class SalesEditorForm : XtraForm
         _lblTotals.Font = new Font("Consolas", 10.2f, FontStyle.Bold);
 
         var btnRow = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 36, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Color.Transparent };
-        var btnConfirm = GridStyleHelper.CreateToolbarButton("Kaydet ve Onayla", async (_, _) => await SaveAsync(confirmImmediately: true), primary: true, width: 150);
-        var btnDraft = GridStyleHelper.CreateToolbarButton("Taslak Kaydet", async (_, _) => await SaveAsync(confirmImmediately: false), width: 122);
-        var btnCancel = GridStyleHelper.CreateToolbarButton("Vazgeç", (_, _) => { DialogResult = DialogResult.Cancel; Close(); }, width: 92);
+        var btnConfirm = TreadixButtonStyles.CreateButton("Kaydet ve Onayla", ButtonVariant.Primary, async (s, _) =>
+            await TreadixButtonStyles.RunAsync((SimpleButton)s!, () => SaveAsync(confirmImmediately: true), "Onaylanıyor...", false), "check", 164, "Satışı kaydet, onayla ve stoktan düş");
+        var btnDraft = TreadixButtonStyles.CreateButton("Taslak Kaydet", ButtonVariant.Secondary, async (s, _) =>
+            await TreadixButtonStyles.RunAsync((SimpleButton)s!, () => SaveAsync(confirmImmediately: false), "Kaydediliyor...", false), "save", 136, "Stok düşmeden taslak olarak kaydet");
+        var btnCancel = TreadixButtonStyles.CreateButton("Vazgeç", ButtonVariant.Ghost, (_, _) => { DialogResult = DialogResult.Cancel; Close(); }, "close", 98, "Kaydetmeden kapat (Esc)");
+        CancelButton = btnCancel;
 
         btnRow.Controls.Add(btnConfirm);
         btnRow.Controls.Add(btnDraft);
