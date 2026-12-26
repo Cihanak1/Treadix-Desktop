@@ -47,10 +47,10 @@ public sealed class MasterDataView : BaseModuleControl
         var page = new XtraTabPage { Text = title };
         var bar = GridStyleHelper.CreateToolbarPanel(46);
         var flow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
-        flow.Controls.Add(GridStyleHelper.CreateToolbarButton(addButtonText, async (_, _) => await onAdd(), primary: true, width: 132));
+        flow.Controls.Add(TreadixButtonStyles.CreateButton(addButtonText, ButtonVariant.Primary, async (_, _) => await onAdd(), "plus", 136, $"{title} listesine yeni kayıt ekle"));
         if (onDelete is not null)
-            flow.Controls.Add(GridStyleHelper.CreateToolbarButton("Sil", async (_, _) => await onDelete(), width: 82));
-        flow.Controls.Add(GridStyleHelper.CreateToolbarButton("Yenile", async (_, _) => await RefreshDataAsync(), width: 82));
+            flow.Controls.Add(TreadixButtonStyles.CreateButton("Sil", ButtonVariant.Danger, async (_, _) => await onDelete(), "trash", 86, "Seçili kaydı sil"));
+        flow.Controls.Add(TreadixButtonStyles.CreateButton("Yenile", ButtonVariant.Ghost, async (_, _) => await RefreshDataAsync(), "refresh", 92, "Listeyi yenile"));
         bar.Controls.Add(flow);
 
         GridStyleHelper.ConfigureEnterpriseGrid(grid, view);
@@ -129,9 +129,16 @@ public sealed class MasterDataView : BaseModuleControl
         var brands = (await master.GetBrandsAsync(pageSize: 200)).Items;
         var seasons = await master.GetSeasonsAsync();
 
-        var cmbBrand = new LookUpEdit { Properties = { DataSource = brands, DisplayMember = "Name", ValueMember = "Id" } };
-        var cmbSeason = new LookUpEdit { Properties = { DataSource = seasons, DisplayMember = "Name", ValueMember = "Id" } };
+        var cmbBrand = new LookUpEdit();
+        LookUpHelper.ConfigureSimpleNameLookUp(cmbBrand, "Marka", "Marka seçin...", popupWidth: 240);
+        cmbBrand.Properties.DataSource = brands;
+
+        var cmbSeason = new LookUpEdit();
+        LookUpHelper.ConfigureSimpleNameLookUp(cmbSeason, "Mevsim", "Mevsim seçin...", popupWidth: 220);
+        cmbSeason.Properties.DataSource = seasons;
+
         var txtName = new TextEdit();
+        GridStyleHelper.StyleEditor(txtName, "Desen / seri adı");
         if (brands.Count > 0) cmbBrand.EditValue = brands[0].Id;
         if (seasons.Count > 0) cmbSeason.EditValue = seasons[0].Id;
 
@@ -165,6 +172,7 @@ public sealed class MasterDataView : BaseModuleControl
     private bool ShowSimpleDialog(string title, (string Label, Control Editor)[] fields)
     {
         using var dlg = new XtraForm { Text = title, Size = new Size(440, 120 + fields.Length * 42), StartPosition = FormStartPosition.CenterParent };
+        GridStyleHelper.EnableEscapeToClose(dlg);
         var layout = new LayoutControl { Dock = DockStyle.Fill };
         layout.Root.GroupBordersVisible = false;
         foreach (var (lbl, ed) in fields) layout.Root.AddItem(lbl, ed);
