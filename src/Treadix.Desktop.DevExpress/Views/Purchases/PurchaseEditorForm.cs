@@ -44,8 +44,8 @@ public sealed class PurchaseEditorForm : XtraForm
 
         Text = "Yeni Satın Alma Belgesi";
         Icon = BrandAssetProvider.CreateAppIcon();
-        Size = new Size(900, 600);
-        MinimumSize = new Size(780, 500);
+        Size = new Size(980, 620);
+        MinimumSize = new Size(860, 520);
         StartPosition = FormStartPosition.CenterParent;
         AutoScaleMode = AutoScaleMode.Dpi;
         GridStyleHelper.EnableEscapeToClose(this, () => !_isSaving);
@@ -59,9 +59,16 @@ public sealed class PurchaseEditorForm : XtraForm
         var header = new PanelControl { Dock = DockStyle.Top, Height = 96, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(12, 8, 12, 8) };
 
         var row1 = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 36, WrapContents = false, BackColor = Color.Transparent };
-        _cmbSupplier.Width = 240; _cmbSupplier.Properties.DisplayMember = "Name"; _cmbSupplier.Properties.ValueMember = "Id";
-        _cmbWarehouse.Width = 180; _cmbWarehouse.Properties.DisplayMember = "Name"; _cmbWarehouse.Properties.ValueMember = "Id";
-        _txtNote.Width = 240; _txtNote.Properties.NullValuePrompt = "İrsaliye / tedarik notu..."; _txtNote.Properties.NullValuePromptShowForEmptyValue = true;
+        _cmbSupplier.Width = 260;
+        LookUpHelper.ConfigureSupplierLookUp(_cmbSupplier);
+
+        _cmbWarehouse.Width = 190;
+        LookUpHelper.ConfigureWarehouseLookUp(_cmbWarehouse);
+
+        _txtNote.Width = 230;
+        _txtNote.Properties.NullValuePrompt = "İrsaliye / tedarik notu...";
+        _txtNote.Properties.NullValuePromptShowForEmptyValue = true;
+        GridStyleHelper.StyleEditor(_txtNote, "İrsaliye numarası veya tedarik notu");
 
         row1.Controls.Add(new LabelControl { Text = "Tedarikçi:", Margin = new Padding(0, 7, 6, 0) });
         row1.Controls.Add(_cmbSupplier);
@@ -71,9 +78,13 @@ public sealed class PurchaseEditorForm : XtraForm
         row1.Controls.Add(_txtNote);
 
         var row2 = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 36, WrapContents = false, BackColor = Color.Transparent };
-        _cmbProduct.Width = 260; _cmbProduct.Properties.DisplayMember = "Code"; _cmbProduct.Properties.ValueMember = "Id";
+        _cmbProduct.Width = 280;
+        LookUpHelper.ConfigureProductLookUp(_cmbProduct, showPurchasePrice: _session.HasPermission("Purchase.*"), showSalePrice: false);
+
         _spQty.Width = 72; _spQty.Properties.MinValue = 1; _spQty.Properties.MaxValue = 10000; _spQty.Properties.IsFloatValue = false;
+        GridStyleHelper.StyleEditor(_spQty, "Satın alınacak lastik adedi");
         _spDiscount.Width = 72; _spDiscount.Properties.MinValue = 0; _spDiscount.Properties.MaxValue = 100; _spDiscount.Properties.EditMask = "n1";
+        GridStyleHelper.StyleEditor(_spDiscount, "Satır iskonto oranı (%)");
 
         row2.Controls.Add(new LabelControl { Text = "Ürün:", Margin = new Padding(0, 7, 4, 0) });
         row2.Controls.Add(_cmbProduct);
@@ -147,8 +158,8 @@ public sealed class PurchaseEditorForm : XtraForm
         if (_view.Columns["ProductId"] is { } pc) pc.Visible = false;
         if (_view.Columns["SKU"] is { } sc) sc.OptionsColumn.AllowEdit = false;
         if (_view.Columns["Ebat"] is { } ec) ec.OptionsColumn.AllowEdit = false;
-        if (_view.Columns["SatirToplam"] is { } tc) { tc.OptionsColumn.AllowEdit = false; GridStyleHelper.FormatCurrencyColumn(_view, "SatirToplam"); }
-        GridStyleHelper.FormatCurrencyColumn(_view, "BirimMaliyet");
+        if (_view.Columns["SatirToplam"] is { } tc) { tc.OptionsColumn.AllowEdit = false; tc.Caption = "Satır Toplamı (₺)"; GridStyleHelper.FormatCurrencyColumn(_view, "SatirToplam"); }
+        if (_view.Columns["BirimMaliyet"] is { } bc) { bc.Caption = "Birim Maliyet (₺)"; GridStyleHelper.FormatCurrencyColumn(_view, "BirimMaliyet"); }
     }
 
     private void AddLine()
