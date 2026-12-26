@@ -382,14 +382,15 @@ public sealed class DashboardView : BaseModuleControl
             _lastExt = ext;
 
             // Gerçek Treadix RBAC yetki denetimi (Admin.*, Sales.*, Purchase.*, Stock.*, Warehouse.*)
-            // Oturum yokken hiçbir zaman varsayılan yetki verilmez!
+            // Oturum yokken hiçbir zaman varsayılan yetki verilmez.
+            // Stok değeri (alış maliyeti) Purchase.* veya Admin.*, Brüt kâr ise Sales.* + Purchase.* (veya Admin.*) gerektirir.
             var canSales = Session.HasPermission("Sales.*");
             var canPurchase = Session.HasPermission("Purchase.*");
             var canStock = Session.HasPermission("Stock.*");
             var canWarehouse = Session.HasPermission("Warehouse.*");
-            var canFinance = canSales;
             var canStockArea = canStock || canWarehouse;
-            var canStockValue = canStock || canPurchase || canSales;
+            var canStockValue = canPurchase;
+            var canProfit = canSales && canPurchase;
 
             _lastCanSales = canSales;
             _lastCanPurchase = canPurchase;
@@ -402,7 +403,7 @@ public sealed class DashboardView : BaseModuleControl
             _btnCount.Enabled = canWarehouse;
             _btnAi.Enabled = Session.IsAuthenticated;
 
-            // Gerçek envanter maliyet değeri (yalnızca yetkili oturumda sorgulanır)
+            // Gerçek envanter maliyet değeri (yalnızca Purchase.*/Admin.* yetkisinde sorgulanır)
             var inventoryCostValue = canStockValue
                 ? await db.Stocks.AsNoTracking()
                     .Include(s => s.Product)
@@ -415,7 +416,7 @@ public sealed class DashboardView : BaseModuleControl
             _kpiTotalTiresSub.Text = canStockArea ? $"{summary.TotalProducts:N0} ürün · {summary.TotalWarehouses} depo" : "Yetki gerekli (Stock.*)";
 
             _kpiStockValueVal.Text = canStockValue ? $"₺{inventoryCostValue:N0}" : "Kısıtlı";
-            _kpiStockValueSub.Text = canStockValue ? "Alış maliyetiyle" : "Yetki gerekli";
+            _kpiStockValueSub.Text = canStockValue ? "Alış maliyetiyle" : "Yetki gerekli (Purchase.*)";
 
             _kpiCriticalVal.Text = canStockArea ? $"{summary.CriticalStockCount:N0}" : "Kısıtlı";
             _kpiCriticalVal.Appearance.ForeColor = canStockArea
@@ -433,17 +434,17 @@ public sealed class DashboardView : BaseModuleControl
                 ? (prev > 0m ? $"Bu ay: ₺{cur:N0} ({((cur - prev) / prev * 100m):+0.#;-0.#;0}%)" : $"Bu ay: ₺{cur:N0}")
                 : "Yetki gerekli (Sales.*)";
 
-            _kpiReceivablesVal.Text = canFinance ? $"₺{ext.TotalCustomerReceivables:N0}" : "Kısıtlı";
-            _kpiReceivablesSub.Text = canFinance ? $"{summary.TotalCustomers} müşteri bakiyesi" : "Yetki gerekli (Sales.*)";
+            _kpiReceivablesVal.Text = canSales ? $"₺{ext.TotalCustomerReceivables:N0}" : "Kısıtlı";
+            _kpiReceivablesSub.Text = canSales ? $"{summary.TotalCustomers} müşteri bakiyesi" : "Yetki gerekli (Sales.*)";
 
-            _kpiProfitVal.Text = canFinance ? $"₺{ext.CalendarMonthGrossProfit:N0}" : "Kısıtlı";
-            _kpiProfitVal.Appearance.ForeColor = canFinance && ext.CalendarMonthGrossProfit >= 0m
+            _kpiProfitVal.Text = canProfit ? $"₺{ext.CalendarMonthGrossProfit:N0}" : "Kısıtlı";
+            _kpiProfitVal.Appearance.ForeColor = canProfit && ext.CalendarMonthGrossProfit >= 0m
                 ? ThemeManager.StatusSuccess
                 : ThemeManager.TextMuted;
             _kpiProfitVal.Appearance.Options.UseForeColor = true;
-            _kpiProfitSub.Text = canFinance
+            _kpiProfitSub.Text = canProfit
                 ? $"%{ext.CalendarMonthGrossMarginPercent:0.0} aylık marj"
-                : "Yetki gerekli (Sales.*)";
+                : "Yetki gerekli (Sales.* + Purchase.*)";
 
             // Grafikler
             RenderAllCharts();
