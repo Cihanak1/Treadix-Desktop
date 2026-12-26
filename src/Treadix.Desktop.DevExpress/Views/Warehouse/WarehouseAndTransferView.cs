@@ -122,17 +122,29 @@ public sealed class WarehouseAndTransferView : BaseModuleControl
         using var dlg = new XtraForm
         {
             Text = "Yeni Depolar Arası Transfer",
-            Size = new Size(480, 320),
+            Size = new Size(520, 340),
             StartPosition = FormStartPosition.CenterParent
         };
-        var cmbSource = new LookUpEdit { Properties = { DataSource = warehouses, DisplayMember = "Name", ValueMember = "Id" } };
-        var cmbDest = new LookUpEdit { Properties = { DataSource = warehouses, DisplayMember = "Name", ValueMember = "Id" } };
-        var cmbProd = new LookUpEdit { Properties = { DataSource = products, DisplayMember = "Code", ValueMember = "Id" } };
+        GridStyleHelper.EnableEscapeToClose(dlg);
+        var cmbSource = new LookUpEdit();
+        LookUpHelper.ConfigureWarehouseLookUp(cmbSource, "Kaynak depo seçin...");
+        cmbSource.Properties.DataSource = warehouses;
+
+        var cmbDest = new LookUpEdit();
+        LookUpHelper.ConfigureWarehouseLookUp(cmbDest, "Hedef depo seçin...");
+        cmbDest.Properties.DataSource = warehouses;
+
+        var cmbProd = new LookUpEdit();
+        LookUpHelper.ConfigureProductLookUp(cmbProd, showPurchasePrice: false, showSalePrice: false, nullText: "Transfer edilecek ürünü seçin...");
+        cmbProd.Properties.DataSource = products;
+
         var spQty = new SpinEdit { Value = 1 };
         spQty.Properties.MinValue = 1;
         spQty.Properties.MaxValue = 10000;
         spQty.Properties.IsFloatValue = false;
+        GridStyleHelper.StyleEditor(spQty, "Transfer edilecek adet");
         var txtNote = new TextEdit();
+        GridStyleHelper.StyleEditor(txtNote, "Transfer açıklaması (isteğe bağlı)");
 
         if (warehouses.Count >= 2) { cmbSource.EditValue = warehouses[0].Id; cmbDest.EditValue = warehouses[1].Id; }
         if (products.Count > 0) cmbProd.EditValue = products[0].Id;
@@ -228,6 +240,7 @@ public sealed class WarehouseAndTransferView : BaseModuleControl
             Size = new Size(440, 260),
             StartPosition = FormStartPosition.CenterParent
         };
+        GridStyleHelper.EnableEscapeToClose(dlg);
         var txtCode = new TextEdit { Text = existing?.Code ?? string.Empty };
         var txtName = new TextEdit { Text = existing?.Name ?? string.Empty };
         var txtAddr = new TextEdit { Text = existing?.Address ?? string.Empty };
