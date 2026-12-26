@@ -277,25 +277,29 @@ public sealed class MainShellForm : FluentDesignForm
 
         _txtGlobalSearch = new ButtonEdit
         {
-            Width = 250,
+            Width = 268,
             Height = 32,
             Margin = new Padding(0, 0, 8, 0),
             EditValue = null
         };
-        _txtGlobalSearch.Properties.NullValuePrompt = "Ürün, barkod veya belge ara (Ctrl+K)...";
+        _txtGlobalSearch.Properties.NullValuePrompt = "Ürün, barkod veya belge ara  (Ctrl+K)";
         _txtGlobalSearch.Properties.NullValuePromptShowForEmptyValue = true;
         _txtGlobalSearch.Properties.Buttons[0].Kind = ButtonPredefines.Search;
-        _txtGlobalSearch.Properties.Buttons[0].ToolTip = "Genel arama (Ctrl+K)";
-        _txtGlobalSearch.Paint += (_, e) =>
+        _txtGlobalSearch.Properties.Buttons[0].ToolTip = "Genel arama (Enter)";
+        var clearBtn = new EditorButton(ButtonPredefines.Clear)
         {
-            if (string.IsNullOrEmpty(_txtGlobalSearch.Text) && !_txtGlobalSearch.ContainsFocus)
-            {
-                var rect = new Rectangle(10, 0, Math.Max(0, _txtGlobalSearch.Width - 36), _txtGlobalSearch.Height);
-                TextRenderer.DrawText(e.Graphics, "Ürün, barkod veya belge ara (Ctrl+K)...", DevExpressThemeManager.UiSmallFont, rect, _themeManager.TextMuted,
-                    TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
-            }
+            Visible = false,
+            ToolTip = "Aramayı temizle (Esc)"
         };
+        _txtGlobalSearch.Properties.Buttons.Add(clearBtn);
         GridStyleHelper.StyleEditor(_txtGlobalSearch, "Ürün, ebat, barkod veya modül adı arayın (Ctrl+K)");
+        _txtGlobalSearch.EditValueChanged += (_, _) =>
+        {
+            var hasText = !string.IsNullOrEmpty(_txtGlobalSearch.Text);
+            clearBtn.Visible = hasText;
+            if (!hasText)
+                _activeModule?.ApplyGlobalSearch(string.Empty);
+        };
         _txtGlobalSearch.KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.Enter)
@@ -305,12 +309,25 @@ public sealed class MainShellForm : FluentDesignForm
             }
             else if (e.KeyCode == Keys.Escape)
             {
-                _txtGlobalSearch.Text = string.Empty;
+                _txtGlobalSearch.EditValue = null;
                 _activeModule?.ApplyGlobalSearch(string.Empty);
+                _accordion.Focus();
                 e.SuppressKeyPress = true;
             }
         };
-        _txtGlobalSearch.ButtonClick += (_, _) => ExecuteGlobalSearch(_txtGlobalSearch.Text);
+        _txtGlobalSearch.ButtonClick += (_, e) =>
+        {
+            if (e.Button.Kind == ButtonPredefines.Clear)
+            {
+                _txtGlobalSearch.EditValue = null;
+                _activeModule?.ApplyGlobalSearch(string.Empty);
+                _txtGlobalSearch.Focus();
+            }
+            else
+            {
+                ExecuteGlobalSearch(_txtGlobalSearch.Text);
+            }
+        };
 
         _lblConnectionStatus = new LabelControl
         {
