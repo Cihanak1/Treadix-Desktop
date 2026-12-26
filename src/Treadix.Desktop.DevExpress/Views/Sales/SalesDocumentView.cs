@@ -34,20 +34,21 @@ public sealed class SalesDocumentView : BaseModuleControl
         var left = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
         var right = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
 
-        left.Controls.Add(GridStyleHelper.CreateToolbarButton("Yeni Satış", (_, _) => OnNewRequested(), primary: true, width: 108));
-        left.Controls.Add(GridStyleHelper.CreateToolbarButton("Satışı Onayla", async (_, _) => await ConfirmSelectedAsync(), width: 112));
-        left.Controls.Add(GridStyleHelper.CreateToolbarButton("Satışı İptal Et", async (_, _) => await CancelSelectedAsync(), width: 116));
-        left.Controls.Add(GridStyleHelper.CreateToolbarButton("Taslağı Sil", async (_, _) => await DeleteSelectedAsync(), width: 96));
-        left.Controls.Add(GridStyleHelper.CreateToolbarButton("PDF Belge", async (_, _) => await ExportSelectedPdfAsync(), width: 104));
+        left.Controls.Add(TreadixButtonStyles.CreateButton("Yeni Satış", ButtonVariant.Primary, (_, _) => OnNewRequested(), "plus", 118, "Yeni satış belgesi oluştur (F2)"));
+        left.Controls.Add(TreadixButtonStyles.CreateButton("Satışı Onayla", ButtonVariant.Secondary, async (s, _) => await TreadixButtonStyles.RunAsync((SimpleButton)s!, ConfirmSelectedAsync, "Onaylanıyor..."), "check", 128, "Seçili taslak satışı onayla ve stoktan düş"));
+        left.Controls.Add(TreadixButtonStyles.CreateButton("Satışı İptal Et", ButtonVariant.Danger, async (s, _) => await TreadixButtonStyles.RunAsync((SimpleButton)s!, CancelSelectedAsync, "İptal ediliyor..."), "close", 132, "Onaylı satışı iptal et ve stoğu iade al"));
+        left.Controls.Add(TreadixButtonStyles.CreateButton("Taslağı Sil", ButtonVariant.Danger, async (s, _) => await TreadixButtonStyles.RunAsync((SimpleButton)s!, DeleteSelectedAsync, "Siliniyor..."), "trash", 112, "Bekleyen taslak satışı sil"));
+        left.Controls.Add(TreadixButtonStyles.CreateButton("PDF Belge", ButtonVariant.Secondary, async (s, _) => await TreadixButtonStyles.RunAsync((SimpleButton)s!, ExportSelectedPdfAsync, "Hazırlanıyor..."), "file", 114, "Seçili satış faturasını PDF olarak oluştur"));
 
         _cmbStatus.Width = 148;
         _cmbStatus.Properties.TextEditStyle = global::DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
         _cmbStatus.Properties.Items.AddRange(new object[] { "Tüm Durumlar", "Bekliyor", "Onaylandı", "İptal Edildi" });
         _cmbStatus.SelectedIndex = 0;
+        GridStyleHelper.StyleEditor(_cmbStatus, "Belge durumuna göre filtrele");
         _cmbStatus.SelectedIndexChanged += async (_, _) => await RefreshDataAsync();
 
         right.Controls.Add(_cmbStatus);
-        right.Controls.Add(GridStyleHelper.CreateToolbarButton("Yenile", async (_, _) => await RefreshDataAsync(), width: 78));
+        right.Controls.Add(TreadixButtonStyles.CreateButton("Yenile", ButtonVariant.Ghost, async (_, _) => await RefreshDataAsync(), "refresh", 92, "Satış listesini yenile (F5)"));
 
         toolbar.Controls.Add(right);
         toolbar.Controls.Add(left);
@@ -167,11 +168,11 @@ public sealed class SalesDocumentView : BaseModuleControl
 
     private long? SelectedId => _view.FocusedRowHandle >= 0 && _view.GetRowCellValue(_view.FocusedRowHandle, "Id") is long id ? id : null;
 
-    private async Task ConfirmSelectedAsync()
+    private async Task<ButtonActionOutcome> ConfirmSelectedAsync()
     {
         var id = SelectedId;
-        if (!id.HasValue) return;
-        await RunSafeAsync(async ct =>
+        if (!id.HasValue) return ButtonActionOutcome.NoOperation;
+        return await RunSafeOutcomeAsync(async ct =>
         {
             using var scope = ScopeFactory.CreateScope();
             var wf = scope.ServiceProvider.GetRequiredService<DocumentWorkflowService>();
@@ -181,14 +182,14 @@ public sealed class SalesDocumentView : BaseModuleControl
         }, "Satış Onay Hatası");
     }
 
-    private async Task CancelSelectedAsync()
+    private async Task<ButtonActionOutcome> CancelSelectedAsync()
     {
         var id = SelectedId;
-        if (!id.HasValue) return;
+        if (!id.HasValue) return ButtonActionOutcome.NoOperation;
         if (!Notifications.Confirm("Satış İptali", $"SAT-{id.Value:0000} belgesini iptal edip stok ve müşteri cari bakiyesini geri almak istiyor musunuz?"))
-            return;
+            return ButtonActionOutcome.Cancelled;
 
-        await RunSafeAsync(async ct =>
+        return await RunSafeOutcomeAsync(async ct =>
         {
             using var scope = ScopeFactory.CreateScope();
             var wf = scope.ServiceProvider.GetRequiredService<DocumentWorkflowService>();
@@ -198,11 +199,11 @@ public sealed class SalesDocumentView : BaseModuleControl
         }, "Satış İptal Hatası");
     }
 
-    private async Task DeleteSelectedAsync()
+    private async Task<ButtonActionOutcome> DeleteSelectedAsync()
     {
         var id = SelectedId;
-        if (!id.HasValue) return;
-        await RunSafeAsync(async ct =>
+        if (!id.HasValue) return ButtonActionOutcome.NoOperation;
+        return await RunSafeOutcomeAsync(async ct =>
         {
             using var scope = ScopeFactory.CreateScope();
             var crud = scope.ServiceProvider.GetRequiredService<DocumentQueryAndCrudService>();
@@ -212,15 +213,15 @@ public sealed class SalesDocumentView : BaseModuleControl
         });
     }
 
-    private async Task ExportSelectedPdfAsync()
+    private async Task<ButtonActionOutcome> ExportSelectedPdfAsync()
     {
         var id = SelectedId;
-        if (!id.HasValue) return;
+        if (!id.HasValue) return ButtonActionOutcome.NoOperation;
 
         using var sfd = new SaveFileDialog { Filter = "PDF Belgesi (*.pdf)|*.pdf", FileName = $"Treadix_Satis_SAT-{id.Value:0000}.pdf" };
-        if (sfd.ShowDialog(this) != DialogResult.OK) return;
+        if (sfd.ShowDialog(this) != DialogResult.OK) return ButtonActionOutcome.Cancelled;
 
-        await RunSafeAsync(async ct =>
+        return await RunSafeOutcomeAsync(async ct =>
         {
             using var scope = ScopeFactory.CreateScope();
             var crud = scope.ServiceProvider.GetRequiredService<DocumentQueryAndCrudService>();

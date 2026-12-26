@@ -25,10 +25,10 @@ public sealed class InventoryCountView : BaseModuleControl
     {
         var toolbar = GridStyleHelper.CreateToolbarPanel(48);
         var flow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
-        flow.Controls.Add(GridStyleHelper.CreateToolbarButton("Yeni Sayım Başlat", async (_, _) => await CreateCountAsync(), primary: true, width: 136));
-        flow.Controls.Add(GridStyleHelper.CreateToolbarButton("Sayımı Onayla", async (_, _) => await ConfirmSelectedCountAsync(), width: 122));
-        flow.Controls.Add(GridStyleHelper.CreateToolbarButton("Bekleyeni Sil", async (_, _) => await DeleteSelectedCountAsync(), width: 112));
-        flow.Controls.Add(GridStyleHelper.CreateToolbarButton("Yenile", async (_, _) => await RefreshDataAsync(), width: 82));
+        flow.Controls.Add(TreadixButtonStyles.CreateButton("Yeni Sayım Başlat", ButtonVariant.Primary, async (_, _) => await CreateCountAsync(), "count", 148, "Depo için yeni fiziksel sayım başlat"));
+        flow.Controls.Add(TreadixButtonStyles.CreateButton("Sayımı Onayla", ButtonVariant.Secondary, async (s, _) => await TreadixButtonStyles.RunAsync((SimpleButton)s!, ConfirmSelectedCountAsync, "Onaylanıyor..."), "check", 134, "Sayım farklarını stoklara yansıt"));
+        flow.Controls.Add(TreadixButtonStyles.CreateButton("Bekleyeni Sil", ButtonVariant.Danger, async (s, _) => await TreadixButtonStyles.RunAsync((SimpleButton)s!, DeleteSelectedCountAsync, "Siliniyor..."), "trash", 124, "Bekleyen sayım taslağını sil"));
+        flow.Controls.Add(TreadixButtonStyles.CreateButton("Yenile", ButtonVariant.Ghost, async (_, _) => await RefreshDataAsync(), "refresh", 92, "Sayım listesini yenile"));
         toolbar.Controls.Add(flow);
 
         GridStyleHelper.ConfigureEnterpriseGrid(_grid, _view);
@@ -93,6 +93,7 @@ public sealed class InventoryCountView : BaseModuleControl
             Size = new Size(700, 480),
             StartPosition = FormStartPosition.CenterParent
         };
+        GridStyleHelper.EnableEscapeToClose(dlg);
 
         var top = GridStyleHelper.CreateToolbarPanel(44);
         var cmbWh = new LookUpEdit { Width = 220, Properties = { DataSource = warehouses, DisplayMember = "Name", ValueMember = "Id" } };
@@ -153,11 +154,11 @@ public sealed class InventoryCountView : BaseModuleControl
         });
     }
 
-    private async Task ConfirmSelectedCountAsync()
+    private async Task<ButtonActionOutcome> ConfirmSelectedCountAsync()
     {
-        if (_view.FocusedRowHandle < 0) return;
+        if (_view.FocusedRowHandle < 0) return ButtonActionOutcome.NoOperation;
         var id = (long)_view.GetRowCellValue(_view.FocusedRowHandle, "Id");
-        await RunSafeAsync(async ct =>
+        return await RunSafeOutcomeAsync(async ct =>
         {
             using var scope = ScopeFactory.CreateScope();
             var wf = scope.ServiceProvider.GetRequiredService<DocumentWorkflowService>();
@@ -167,11 +168,11 @@ public sealed class InventoryCountView : BaseModuleControl
         }, "Sayım Onay Hatası");
     }
 
-    private async Task DeleteSelectedCountAsync()
+    private async Task<ButtonActionOutcome> DeleteSelectedCountAsync()
     {
-        if (_view.FocusedRowHandle < 0) return;
+        if (_view.FocusedRowHandle < 0) return ButtonActionOutcome.NoOperation;
         var id = (long)_view.GetRowCellValue(_view.FocusedRowHandle, "Id");
-        await RunSafeAsync(async ct =>
+        return await RunSafeOutcomeAsync(async ct =>
         {
             using var scope = ScopeFactory.CreateScope();
             var crud = scope.ServiceProvider.GetRequiredService<DocumentQueryAndCrudService>();

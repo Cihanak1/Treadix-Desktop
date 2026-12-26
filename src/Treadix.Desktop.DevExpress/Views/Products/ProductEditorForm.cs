@@ -58,6 +58,7 @@ public sealed class ProductEditorForm : XtraForm
         StartPosition = FormStartPosition.CenterParent;
         AutoScaleMode = AutoScaleMode.Dpi;
         _errorProvider.ContainerControl = this;
+        GridStyleHelper.EnableEscapeToClose(this);
 
         ConfigureInputs();
         BuildLayout();
@@ -111,6 +112,18 @@ public sealed class ProductEditorForm : XtraForm
 
         _lblDotStatus.Font = new Font("Segoe UI", 8.5f, FontStyle.Italic);
         _lblMarginPreview.Font = new Font("Consolas", 9.5f, FontStyle.Bold);
+
+        GridStyleHelper.StyleEditor(_txtCode, "Benzersiz stok kodu (SKU)");
+        GridStyleHelper.StyleEditor(_txtQuickSize, "Örnek: 205/55R16 91V yazın, ölçü alanları otomatik dolar");
+        GridStyleHelper.StyleEditor(_cmbBrand, "Lastik markasını seçin");
+        GridStyleHelper.StyleEditor(_cmbPattern, "Markaya ait desen/seri seçin");
+        GridStyleHelper.StyleEditor(_cmbSeason, "Yaz, Kış veya 4 Mevsim");
+        GridStyleHelper.StyleEditor(_txtDot, "4 haneli üretim haftası ve yılı (Örn: 1226)");
+        GridStyleHelper.StyleEditor(_txtBarcodes, "Her satıra bir EAN/barkod girin");
+        GridStyleHelper.StyleEditor(_spPurchasePrice, "KDV hariç alış maliyeti");
+        GridStyleHelper.StyleEditor(_spWholesalePrice, "Toptan satış birim fiyatı");
+        GridStyleHelper.StyleEditor(_spSalePrice, "Perakende satış birim fiyatı");
+        GridStyleHelper.StyleEditor(_spMinStock, "Bu seviyenin altındaki stok kritik uyarı üretir");
     }
 
     private static void ConfigureSpin(SpinEdit sp, decimal min, decimal max, int decimals, decimal def)
@@ -187,10 +200,13 @@ public sealed class ProductEditorForm : XtraForm
             Padding = new Padding(12, 8, 12, 8)
         };
 
-        var btnSave = GridStyleHelper.CreateToolbarButton("Kaydet", async (_, _) => await SaveAsync(), primary: true, width: 120);
+        var btnSave = TreadixButtonStyles.CreateButton("Kaydet", ButtonVariant.Primary, async (s, _) =>
+            await TreadixButtonStyles.RunAsync((SimpleButton)s!, SaveAsync, "Kaydediliyor...", showSuccessFeedback: false), "save", 128, "Ürün kartını kaydet");
         btnSave.Dock = DockStyle.Right;
-        var btnCancel = GridStyleHelper.CreateToolbarButton("Vazgeç", (_, _) => { DialogResult = DialogResult.Cancel; Close(); }, width: 100);
+        var btnCancel = TreadixButtonStyles.CreateButton("Vazgeç", ButtonVariant.Ghost, (_, _) => { DialogResult = DialogResult.Cancel; Close(); }, "close", 104, "Değişiklikleri kaydetmeden kapat (Esc)");
         btnCancel.Dock = DockStyle.Right;
+        AcceptButton = btnSave;
+        CancelButton = btnCancel;
 
         footer.Controls.Add(btnCancel);
         footer.Controls.Add(btnSave);
@@ -303,13 +319,13 @@ public sealed class ProductEditorForm : XtraForm
         {
             _errorProvider.SetError(_txtDot, parsed.ErrorMessage ?? "Geçersiz DOT formatı.");
             _lblDotStatus.Text = "Hatalı DOT";
-            _lblDotStatus.Appearance.ForeColor = Color.FromArgb(185, 28, 28);
+            _lblDotStatus.Appearance.ForeColor = DevExpressThemeManager.Current?.StatusDanger ?? Color.FromArgb(179, 52, 50);
             return;
         }
 
         _errorProvider.SetError(_txtDot, string.Empty);
         _lblDotStatus.Text = $"{parsed.Year} / {parsed.Week:00}. Hafta";
-        _lblDotStatus.Appearance.ForeColor = Color.FromArgb(21, 128, 61);
+        _lblDotStatus.Appearance.ForeColor = DevExpressThemeManager.Current?.StatusSuccess ?? Color.FromArgb(12, 117, 78);
     }
 
     private void UpdateMarginPreview()

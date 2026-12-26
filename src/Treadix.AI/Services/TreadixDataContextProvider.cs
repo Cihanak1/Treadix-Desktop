@@ -66,16 +66,34 @@ public sealed partial class TreadixDataContextProvider : ITreadixDataContextProv
 
         var canStock = AuthAndRbacService.HasPermission(session, "Stock.*");
         var canSales = AuthAndRbacService.HasPermission(session, "Sales.*");
+        var canPurchase = AuthAndRbacService.HasPermission(session, "Purchase.*");
         var canWarehouse = AuthAndRbacService.HasPermission(session, "Warehouse.*");
+        var canProfit = canSales && canPurchase;
 
         var asksStock = ContainsAny(lower, "kritik", "stok", "ebat", "lastik", "depo", "ürün", "urun", "205", "215", "225", "195");
-        var asksFinance = ContainsAny(lower, "satış", "satis", "ciro", "borç", "borc", "alacak", "müşteri", "musteri", "kâr", "kar", "maliyet", "en çok", "en cok", "bugün", "bugun", "bu ay");
+        var asksSales = ContainsAny(lower, "satış", "satis", "ciro", "borç", "borc", "alacak", "müşteri", "musteri", "en çok", "en cok", "bugün", "bugun", "bu ay");
+        var asksPurchase = ContainsAny(lower, "alış", "alis", "tedarik", "maliyet");
+        var asksProfit = ContainsAny(lower, "kâr", "kar", "marj");
         var asksHowTo = ContainsAny(lower, "nasıl", "nasil", "yapılır", "yapilir", "yedekleme", "transfer", "sayım");
 
-        if (asksFinance && !canSales)
+        if (asksProfit && !canProfit)
         {
             return (true,
-                $"Yetkisiz veri erişimi: '{session.RoleName}' rolünün satış ve finans verilerini sorgulama yetkisi (Sales.*) bulunmamaktadır.",
+                $"Yetkisiz veri erişimi: '{session.RoleName}' rolünün kâr ve marj verilerini sorgulama yetkisi (Sales.* + Purchase.*) bulunmamaktadır.",
+                string.Empty);
+        }
+
+        if (asksSales && !canSales)
+        {
+            return (true,
+                $"Yetkisiz veri erişimi: '{session.RoleName}' rolünün satış ve cari alacak verilerini sorgulama yetkisi (Sales.*) bulunmamaktadır.",
+                string.Empty);
+        }
+
+        if (asksPurchase && !canPurchase)
+        {
+            return (true,
+                $"Yetkisiz veri erişimi: '{session.RoleName}' rolünün alış ve maliyet verilerini sorgulama yetkisi (Purchase.*) bulunmamaktadır.",
                 string.Empty);
         }
 
@@ -132,11 +150,8 @@ public sealed partial class TreadixDataContextProvider : ITreadixDataContextProv
         {
             sb.AppendLine($"- Bugünkü Onaylı Satış Toplamı: {summary.TodaySalesTotal:N2} TL");
             sb.AppendLine($"- Bu Takvim Ayı ({DateTime.Now:MMMM yyyy}) Satış Toplamı: {ext.CalendarMonthSalesTotal:N2} TL");
-            sb.AppendLine($"- Bu Takvim Ayı Brüt Kâr: {ext.CalendarMonthGrossProfit:N2} TL (Marj: %{ext.CalendarMonthGrossMarginPercent:0.0})");
             sb.AppendLine($"- Önceki Takvim Ayı Satış Toplamı: {ext.PreviousCalendarMonthSalesTotal:N2} TL");
             sb.AppendLine($"- Son 30 Gün Satış Toplamı: {ext.MonthlySalesTotal:N2} TL");
-            sb.AppendLine($"- Son 30 Gün Alış Toplamı: {ext.TotalPurchases30Days:N2} TL");
-            sb.AppendLine($"- Son 30 Gün Brüt Kâr: {ext.MonthlyGrossProfit:N2} TL (Brüt Marj: %{ext.MonthlyGrossMarginPercent:0.0})");
             sb.AppendLine($"- Toplam Müşteri Alacakları: {ext.TotalCustomerReceivables:N2} TL");
 
             if (summary.TopTireSizes.Count > 0)
@@ -154,6 +169,17 @@ public sealed partial class TreadixDataContextProvider : ITreadixDataContextProv
             else
                 foreach (var d in debtors)
                     sb.AppendLine($"  * {d.CustomerName}: Bakiye {d.CurrentBalance:N2} TL (Toplam Satış: {d.TotalConfirmedSales:N2} TL)");
+        }
+
+        if (canPurchase)
+        {
+            sb.AppendLine($"- Son 30 Gün Alış Toplamı: {ext.TotalPurchases30Days:N2} TL");
+        }
+
+        if (canProfit)
+        {
+            sb.AppendLine($"- Bu Takvim Ayı Brüt Kâr: {ext.CalendarMonthGrossProfit:N2} TL (Marj: %{ext.CalendarMonthGrossMarginPercent:0.0})");
+            sb.AppendLine($"- Son 30 Gün Brüt Kâr: {ext.MonthlyGrossProfit:N2} TL (Brüt Marj: %{ext.MonthlyGrossMarginPercent:0.0})");
         }
 
         if (asksHowTo)

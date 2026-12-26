@@ -29,9 +29,14 @@ public sealed class SalesEditorForm : XtraForm
 
     private readonly BindingList<SaleLineRow> _lines = [];
     private IReadOnlyList<ProductCatalogItemDto> _products = [];
+    private SimpleButton _btnConfirm = null!;
+    private SimpleButton _btnDraft = null!;
+    private SimpleButton _btnCancel = null!;
+    private bool _isSaving;
 
     public long CreatedSaleId { get; private set; }
     public bool AutoConfirmed { get; private set; }
+    public bool IsSaving => _isSaving;
 
     public SalesEditorForm(IServiceScopeFactory scopeFactory, AppSessionContext session)
     {
@@ -44,6 +49,7 @@ public sealed class SalesEditorForm : XtraForm
         MinimumSize = new Size(920, 540);
         StartPosition = FormStartPosition.CenterParent;
         AutoScaleMode = AutoScaleMode.Dpi;
+        GridStyleHelper.EnableEscapeToClose(this, () => !_isSaving);
 
         BuildUi();
         Load += async (_, _) => await LoadLookupsAsync();
@@ -110,8 +116,8 @@ public sealed class SalesEditorForm : XtraForm
         row2.Controls.Add(_spQty);
         row2.Controls.Add(new LabelControl { Text = "İsk%:", Margin = new Padding(8, 7, 4, 0) });
         row2.Controls.Add(_spDiscount);
-        row2.Controls.Add(GridStyleHelper.CreateToolbarButton("Kalem Ekle", (_, _) => AddSelectedProductLine(), primary: true, width: 100));
-        row2.Controls.Add(GridStyleHelper.CreateToolbarButton("Satır Sil", (_, _) => RemoveSelectedLine(), width: 88));
+        row2.Controls.Add(TreadixButtonStyles.CreateButton("Kalem Ekle", ButtonVariant.Secondary, (_, _) => AddSelectedProductLine(), "plus", 112, "Seçili ürünü belgeye ekle"));
+        row2.Controls.Add(TreadixButtonStyles.CreateButton("Satır Sil", ButtonVariant.Danger, (_, _) => RemoveSelectedLine(), "trash", 102, "Seçili kalemi belgeden çıkar"));
 
         header.Controls.Add(row2);
         header.Controls.Add(row1);
@@ -130,13 +136,21 @@ public sealed class SalesEditorForm : XtraForm
         _lblTotals.Font = new Font("Consolas", 10.2f, FontStyle.Bold);
 
         var btnRow = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 36, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Color.Transparent };
-        var btnConfirm = GridStyleHelper.CreateToolbarButton("Kaydet ve Onayla", async (_, _) => await SaveAsync(confirmImmediately: true), primary: true, width: 150);
-        var btnDraft = GridStyleHelper.CreateToolbarButton("Taslak Kaydet", async (_, _) => await SaveAsync(confirmImmediately: false), width: 122);
-        var btnCancel = GridStyleHelper.CreateToolbarButton("Vazgeç", (_, _) => { DialogResult = DialogResult.Cancel; Close(); }, width: 92);
+        _btnConfirm = TreadixButtonStyles.CreateButton("Kaydet ve Onayla", ButtonVariant.Primary, async (s, _) =>
+            await ExecuteLockedSaveAsync((SimpleButton)s!, confirmImmediately: true, "Onaylanıyor..."), "check", 164, "Satışı kaydet, onayla ve stoktan düş");
+        _btnDraft = TreadixButtonStyles.CreateButton("Taslak Kaydet", ButtonVariant.Secondary, async (s, _) =>
+            await ExecuteLockedSaveAsync((SimpleButton)s!, confirmImmediately: false, "Kaydediliyor..."), "save", 136, "Stok düşmeden taslak olarak kaydet");
+        _btnCancel = TreadixButtonStyles.CreateButton("Vazgeç", ButtonVariant.Ghost, (_, _) =>
+        {
+            if (_isSaving) return;
+            DialogResult = DialogResult.Cancel;
+            Close();
+        }, "close", 98, "Kaydetmeden kapat (Esc)");
+        CancelButton = _btnCancel;
 
-        btnRow.Controls.Add(btnConfirm);
-        btnRow.Controls.Add(btnDraft);
-        btnRow.Controls.Add(btnCancel);
+        btnRow.Controls.Add(_btnConfirm);
+        btnRow.Controls.Add(_btnDraft);
+        btnRow.Controls.Add(_btnCancel);
 
         footer.Controls.Add(btnRow);
         footer.Controls.Add(_lblTotals);
@@ -247,17 +261,61 @@ public sealed class SalesEditorForm : XtraForm
         _lblTotals.Text = $"Ara Toplam: {calc.GrossSubtotal:N2} ₺  |  İskonto: -{calc.TotalDiscount:N2} ₺  |  KDV: {calc.TotalVat:N2} ₺  |  GENEL TOPLAM: {calc.GrandTotal:N2} ₺";
     }
 
-    private async Task SaveAsync(bool confirmImmediately)
+    protected override void OnFormClosing(FormClosingEventArgs e)
     {
+        if (_isSaving)
+        {
+            e.Cancel = true;
+            return;
+        }
+        base.OnFormClosing(e);
+    }
+
+    private async Task ExecuteLockedSaveAsync(SimpleButton clickedButton, bool confirmImmediately, string loadingText)
+    {
+        if (_isSaving)
+            return;
+
+        _isSaving = true;
+        var otherButton = ReferenceEquals(clickedButton, _btnConfirm) ? _btnDraft : _btnConfirm;
+        var otherWasEnabled = otherButton.Enabled;
+        var cancelWasEnabled = _btnCancel.Enabled;
+        otherButton.Enabled = false;
+        _btnCancel.Enabled = false;
+
+        try
+        {
+            await TreadixButtonStyles.RunAsync(
+                clickedButton,
+                () => SaveAsync(confirmImmediately),
+                loadingText,
+                showSuccessFeedback: false);
+        }
+        finally
+        {
+            _isSaving = false;
+            if (!IsDisposed)
+            {
+                otherButton.Enabled = otherWasEnabled;
+                _btnCancel.Enabled = cancelWasEnabled;
+            }
+        }
+    }
+
+    private async Task<ButtonActionOutcome> SaveAsync(bool confirmImmediately)
+    {
+        _view.CloseEditor();
+        _view.UpdateCurrentRow();
+
         if (_cmbWarehouse.EditValue is not long whId)
         {
             XtraMessageBox.Show(this, "Lütfen depo seçin.", "Eksik Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
+            return ButtonActionOutcome.NoOperation;
         }
         if (_lines.Count == 0)
         {
             XtraMessageBox.Show(this, "Satış belgesine en az bir ürün kalemi ekleyin.", "Eksik Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
+            return ButtonActionOutcome.NoOperation;
         }
 
         try
@@ -278,12 +336,15 @@ public sealed class SalesEditorForm : XtraForm
                 AutoConfirmed = true;
             }
 
+            _isSaving = false;
             DialogResult = DialogResult.OK;
             Close();
+            return ButtonActionOutcome.Success;
         }
         catch (Exception ex)
         {
             XtraMessageBox.Show(this, ex.Message, "Satış İşlemi Hatası", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return ButtonActionOutcome.Error;
         }
     }
 

@@ -75,10 +75,17 @@ public sealed class SettingsView : BaseModuleControl
         };
         gAbout.AddItem("", lblAbout);
 
+        GridStyleHelper.StyleEditor(_cmbTheme, "Açık (WXI) veya Koyu (WXI Darkness) tema seçimi");
+        GridStyleHelper.StyleEditor(_txtPgUrl, "PostgreSQL bağlantı dizesi (Demo modu kapalıyken)");
+        GridStyleHelper.StyleEditor(_txtPrinter, "Varsayılan termal etiket yazıcısı");
+        GridStyleHelper.StyleEditor(_txtComPort, "Seri port barkod okuyucu (örn: COM3)");
+        GridStyleHelper.StyleEditor(_txtOllamaUrl, "Yerel Ollama sunucu adresi (varsayılan: http://localhost:11434)");
+        GridStyleHelper.StyleEditor(_txtOllamaModel, "Kullanılacak yerel dil modeli (örn: qwen3.5:4b)");
+
         var toolbar = GridStyleHelper.CreateToolbarPanel(50);
         var flow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
-        flow.Controls.Add(GridStyleHelper.CreateToolbarButton("Ayarları Kaydet", (_, _) => SavePreferences(), primary: true, width: 132));
-        flow.Controls.Add(GridStyleHelper.CreateToolbarButton("Şifremi Değiştir", async (_, _) => await ChangeMyPasswordAsync(), width: 132));
+        flow.Controls.Add(TreadixButtonStyles.CreateButton("Ayarları Kaydet", ButtonVariant.Primary, (_, _) => SavePreferences(), "save", 142, "Tüm sistem ve tema tercihlerini kaydet"));
+        flow.Controls.Add(TreadixButtonStyles.CreateButton("Şifremi Değiştir", ButtonVariant.Secondary, async (_, _) => await ChangeMyPasswordAsync(), "lock", 144, "Aktif kullanıcı parolasını güncelle"));
         toolbar.Controls.Add(flow);
 
         Controls.Add(layout);

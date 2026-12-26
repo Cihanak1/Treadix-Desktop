@@ -36,11 +36,11 @@ public sealed class WarehouseAndTransferView : BaseModuleControl
         // Transfers tab
         var trBar = GridStyleHelper.CreateToolbarPanel(48);
         var trFlow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
-        trFlow.Controls.Add(GridStyleHelper.CreateToolbarButton("Yeni Transfer", async (_, _) => await CreateTransferDialogAsync(), primary: true, width: 118));
-        trFlow.Controls.Add(GridStyleHelper.CreateToolbarButton("Transferi Onayla", async (_, _) => await ConfirmSelectedTransferAsync(), width: 126));
-        trFlow.Controls.Add(GridStyleHelper.CreateToolbarButton("Transfer İptal", async (_, _) => await CancelSelectedTransferAsync(), width: 116));
-        trFlow.Controls.Add(GridStyleHelper.CreateToolbarButton("Bekleyeni Sil", async (_, _) => await DeletePendingTransferAsync(), width: 112));
-        trFlow.Controls.Add(GridStyleHelper.CreateToolbarButton("Yenile", async (_, _) => await RefreshDataAsync(), width: 82));
+        trFlow.Controls.Add(TreadixButtonStyles.CreateButton("Yeni Transfer", ButtonVariant.Primary, async (_, _) => await CreateTransferDialogAsync(), "transfer", 128, "Depolar arası yeni transfer başlat"));
+        trFlow.Controls.Add(TreadixButtonStyles.CreateButton("Transferi Onayla", ButtonVariant.Secondary, async (s, _) => await TreadixButtonStyles.RunAsync((SimpleButton)s!, ConfirmSelectedTransferAsync, "Onaylanıyor..."), "check", 142, "Seçili transferi onayla ve stokları aktar"));
+        trFlow.Controls.Add(TreadixButtonStyles.CreateButton("Transfer İptal", ButtonVariant.Danger, async (s, _) => await TreadixButtonStyles.RunAsync((SimpleButton)s!, CancelSelectedTransferAsync, "İptal ediliyor..."), "close", 130, "Onaylı transferi ters kayıtla iptal et"));
+        trFlow.Controls.Add(TreadixButtonStyles.CreateButton("Bekleyeni Sil", ButtonVariant.Danger, async (s, _) => await TreadixButtonStyles.RunAsync((SimpleButton)s!, DeletePendingTransferAsync, "Siliniyor..."), "trash", 124, "Bekleyen transfer taslağını sil"));
+        trFlow.Controls.Add(TreadixButtonStyles.CreateButton("Yenile", ButtonVariant.Ghost, async (_, _) => await RefreshDataAsync(), "refresh", 92, "Transfer listesini yenile"));
         trBar.Controls.Add(trFlow);
 
         GridStyleHelper.ConfigureEnterpriseGrid(_gridTransfers, _viewTransfers);
@@ -52,8 +52,8 @@ public sealed class WarehouseAndTransferView : BaseModuleControl
         // Warehouses tab
         var whBar = GridStyleHelper.CreateToolbarPanel(48);
         var whFlow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
-        whFlow.Controls.Add(GridStyleHelper.CreateToolbarButton("Yeni Depo Ekle", async (_, _) => await AddOrEditWarehouseAsync(null), primary: true, width: 124));
-        whFlow.Controls.Add(GridStyleHelper.CreateToolbarButton("Depo Düzenle", async (_, _) => await EditSelectedWarehouseAsync(), width: 116));
+        whFlow.Controls.Add(TreadixButtonStyles.CreateButton("Yeni Depo Ekle", ButtonVariant.Primary, async (_, _) => await AddOrEditWarehouseAsync(null), "plus", 136, "Yeni depo tanımı ekle"));
+        whFlow.Controls.Add(TreadixButtonStyles.CreateButton("Depo Düzenle", ButtonVariant.Secondary, async (_, _) => await EditSelectedWarehouseAsync(), "edit", 128, "Seçili depoyu düzenle"));
         whBar.Controls.Add(whFlow);
 
         GridStyleHelper.ConfigureEnterpriseGrid(_gridWarehouses, _viewWarehouses);
@@ -165,11 +165,11 @@ public sealed class WarehouseAndTransferView : BaseModuleControl
         });
     }
 
-    private async Task ConfirmSelectedTransferAsync()
+    private async Task<ButtonActionOutcome> ConfirmSelectedTransferAsync()
     {
-        if (_viewTransfers.FocusedRowHandle < 0) return;
+        if (_viewTransfers.FocusedRowHandle < 0) return ButtonActionOutcome.NoOperation;
         var id = (long)_viewTransfers.GetRowCellValue(_viewTransfers.FocusedRowHandle, "Id");
-        await RunSafeAsync(async ct =>
+        return await RunSafeOutcomeAsync(async ct =>
         {
             using var scope = ScopeFactory.CreateScope();
             var wf = scope.ServiceProvider.GetRequiredService<DocumentWorkflowService>();
@@ -179,14 +179,14 @@ public sealed class WarehouseAndTransferView : BaseModuleControl
         }, "Transfer Onay Hatası");
     }
 
-    private async Task CancelSelectedTransferAsync()
+    private async Task<ButtonActionOutcome> CancelSelectedTransferAsync()
     {
-        if (_viewTransfers.FocusedRowHandle < 0) return;
+        if (_viewTransfers.FocusedRowHandle < 0) return ButtonActionOutcome.NoOperation;
         var id = (long)_viewTransfers.GetRowCellValue(_viewTransfers.FocusedRowHandle, "Id");
         if (!Notifications.Confirm("Transfer İptali", $"TRF-{id:0000} transferini iptal edip stokları geri almak istiyor musunuz?"))
-            return;
+            return ButtonActionOutcome.Cancelled;
 
-        await RunSafeAsync(async ct =>
+        return await RunSafeOutcomeAsync(async ct =>
         {
             using var scope = ScopeFactory.CreateScope();
             var crud = scope.ServiceProvider.GetRequiredService<DocumentQueryAndCrudService>();
@@ -196,11 +196,11 @@ public sealed class WarehouseAndTransferView : BaseModuleControl
         }, "Transfer İptal Hatası");
     }
 
-    private async Task DeletePendingTransferAsync()
+    private async Task<ButtonActionOutcome> DeletePendingTransferAsync()
     {
-        if (_viewTransfers.FocusedRowHandle < 0) return;
+        if (_viewTransfers.FocusedRowHandle < 0) return ButtonActionOutcome.NoOperation;
         var id = (long)_viewTransfers.GetRowCellValue(_viewTransfers.FocusedRowHandle, "Id");
-        await RunSafeAsync(async ct =>
+        return await RunSafeOutcomeAsync(async ct =>
         {
             using var scope = ScopeFactory.CreateScope();
             var crud = scope.ServiceProvider.GetRequiredService<DocumentQueryAndCrudService>();

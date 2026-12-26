@@ -61,7 +61,7 @@ public sealed partial class AiAssistantView : BaseModuleControl
 
         // ── Left Sidebar: New Chat + History + Clean Wrapping Quick Questions ──
         var leftPanel = new PanelControl { Dock = DockStyle.Fill, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(12) };
-        var btnNew = GridStyleHelper.CreateToolbarButton("+ Yeni Sohbet Başlat", (_, _) => StartNewConversation(), primary: true, width: 230);
+        var btnNew = TreadixButtonStyles.CreateButton("Yeni Sohbet Başlat", ButtonVariant.Primary, (_, _) => StartNewConversation(), "plus", 230, "Yeni sohbet oturumu başlat");
         btnNew.Dock = DockStyle.Top;
         btnNew.Height = 34;
 
@@ -111,6 +111,7 @@ public sealed partial class AiAssistantView : BaseModuleControl
                 Dock = DockStyle.Fill,
                 Margin = new Padding(0, 0, 0, 4)
             };
+            TreadixButtonStyles.ApplyStyle(btn, ButtonVariant.Ghost);
             btn.Appearance.Font = new Font("Segoe UI", 8.5f);
             btn.Appearance.TextOptions.HAlignment = global::DevExpress.Utils.HorzAlignment.Near;
             btn.Appearance.TextOptions.Trimming = global::DevExpress.Utils.Trimming.EllipsisCharacter;
@@ -150,7 +151,8 @@ public sealed partial class AiAssistantView : BaseModuleControl
         hdrFlow.Controls.Add(_lblHealth);
         hdrFlow.Controls.Add(new LabelControl { Text = "Model:", Margin = new Padding(4, 6, 4, 0) });
         hdrFlow.Controls.Add(_cmbModels);
-        hdrFlow.Controls.Add(GridStyleHelper.CreateToolbarButton("Bağlantıyı Test Et", async (_, _) => await CheckOllamaHealthAsync(), width: 126));
+        hdrFlow.Controls.Add(TreadixButtonStyles.CreateButton("Bağlantıyı Test Et", ButtonVariant.Secondary, async (s, _) =>
+            await TreadixButtonStyles.RunAsync((SimpleButton)s!, CheckOllamaHealthAsync, "Test ediliyor...", false), "refresh", 142, "Yerel Ollama bağlantısını kontrol et"));
         rightHeader.Controls.Add(hdrFlow);
 
         _messagesScrollHost.Dock = DockStyle.Fill;
@@ -179,6 +181,7 @@ public sealed partial class AiAssistantView : BaseModuleControl
         _txtInput.Properties.Appearance.Font = new Font("Segoe UI", 9.8f);
         _txtInput.Properties.NullValuePrompt = "Treadix verileri hakkında sorunuzu yazın (örn: Bu ayki brüt kâr ne kadar?)...";
         _txtInput.Properties.NullValuePromptShowForEmptyValue = true;
+        GridStyleHelper.StyleEditor(_txtInput, "Enter ile gönderin, Shift+Enter ile alt satıra geçin");
         _txtInput.KeyDown += async (_, e) =>
         {
             if (e.KeyCode == Keys.Enter && !e.Shift)
@@ -188,10 +191,10 @@ public sealed partial class AiAssistantView : BaseModuleControl
             }
         };
 
-        var btnCol = new FlowLayoutPanel { Dock = DockStyle.Right, Width = 112, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(8, 0, 0, 0), BackColor = Color.Transparent };
-        _btnSend = GridStyleHelper.CreateToolbarButton("Gönder", async (_, _) => await SendCurrentPromptAsync(), primary: true, width: 100);
+        var btnCol = new FlowLayoutPanel { Dock = DockStyle.Right, Width = 116, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(8, 0, 0, 0), BackColor = Color.Transparent };
+        _btnSend = TreadixButtonStyles.CreateButton("Gönder", ButtonVariant.Primary, async (_, _) => await SendCurrentPromptAsync(), "send", 104, "Soruyu yerel AI asistana gönder (Enter)");
         _btnSend.Height = 34;
-        _btnStop = GridStyleHelper.CreateToolbarButton("Durdur", (_, _) => _streamCts?.Cancel(), width: 100);
+        _btnStop = TreadixButtonStyles.CreateButton("Durdur", ButtonVariant.Danger, (_, _) => _streamCts?.Cancel(), "stop", 104, "Devam eden yanıt akışını durdur");
         _btnStop.Height = 30;
         _btnStop.Enabled = false;
         btnCol.Controls.Add(_btnSend);
@@ -318,10 +321,16 @@ public sealed partial class AiAssistantView : BaseModuleControl
         var sb = new StringBuilder();
         try
         {
+            if (Session.CurrentUser is null)
+            {
+                assistantMsg.Content = "Yetkisiz erişim: Aktif kullanıcı oturumu bulunamadı. Lütfen yeniden oturum açın.";
+                RenderAllMessages();
+                return;
+            }
+
             using var scope = ScopeFactory.CreateScope();
             var ai = scope.ServiceProvider.GetRequiredService<IAiAssistantService>();
-            var session = Session.CurrentUser ?? new Application.Contracts.UserSessionDto(1, "admin", "Yönetici", "Admin", new HashSet<string>(["Admin.*"]));
-            var ctx = new ChatContext(session, "Treadix AI Asistan");
+            var ctx = new ChatContext(Session.CurrentUser, "Treadix AI Asistan");
 
             await foreach (var chunk in ai.StreamReplyAsync(_activeConversation, prompt, ctx, GetCurrentSettings(), _streamCts.Token))
             {

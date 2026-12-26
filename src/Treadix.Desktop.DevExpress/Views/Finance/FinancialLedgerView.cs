@@ -38,10 +38,10 @@ public sealed class FinancialLedgerView : BaseModuleControl
         var tabCust = new XtraTabPage { Text = "Müşteri Cari Hesapları" };
         var custBar = GridStyleHelper.CreateToolbarPanel(48);
         var custFlow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
-        custFlow.Controls.Add(GridStyleHelper.CreateToolbarButton("Tahsilat Kaydet", async (_, _) => await RecordCollectionAsync(), primary: true, width: 126));
-        custFlow.Controls.Add(GridStyleHelper.CreateToolbarButton("Ekstre Excel", async (_, _) => await ExportCustomersExcelAsync(), width: 112));
-        custFlow.Controls.Add(GridStyleHelper.CreateToolbarButton("Ekstre PDF", async (_, _) => await ExportCustomersPdfAsync(), width: 102));
-        custFlow.Controls.Add(GridStyleHelper.CreateToolbarButton("Yenile", async (_, _) => await RefreshDataAsync(), width: 78));
+        custFlow.Controls.Add(TreadixButtonStyles.CreateButton("Tahsilat Kaydet", ButtonVariant.Primary, async (_, _) => await RecordCollectionAsync(), "wallet", 138, "Seçili müşteriden tahsilat kaydet"));
+        custFlow.Controls.Add(TreadixButtonStyles.CreateButton("Ekstre Excel", ButtonVariant.Secondary, async (s, _) => await TreadixButtonStyles.RunAsync((SimpleButton)s!, ExportCustomersExcelAsync, "Hazırlanıyor..."), "excel", 124, "Müşteri ekstrelerini Excel'e aktar"));
+        custFlow.Controls.Add(TreadixButtonStyles.CreateButton("Ekstre PDF", ButtonVariant.Secondary, async (s, _) => await TreadixButtonStyles.RunAsync((SimpleButton)s!, ExportCustomersPdfAsync, "Hazırlanıyor..."), "file", 114, "Müşteri ekstrelerini PDF'e aktar"));
+        custFlow.Controls.Add(TreadixButtonStyles.CreateButton("Yenile", ButtonVariant.Ghost, async (_, _) => await RefreshDataAsync(), "refresh", 92, "Cari bakiyeleri yenile"));
         custBar.Controls.Add(custFlow);
 
         GridStyleHelper.ConfigureEnterpriseGrid(_gridCustomers, _viewCustomers);
@@ -54,7 +54,7 @@ public sealed class FinancialLedgerView : BaseModuleControl
         var tabSup = new XtraTabPage { Text = "Tedarikçi Hesapları" };
         var supBar = GridStyleHelper.CreateToolbarPanel(48);
         var supFlow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
-        supFlow.Controls.Add(GridStyleHelper.CreateToolbarButton("Tedarikçi Ödemesi", async (_, _) => await RecordSupplierPaymentAsync(), primary: true, width: 142));
+        supFlow.Controls.Add(TreadixButtonStyles.CreateButton("Tedarikçi Ödemesi", ButtonVariant.Purchase, async (_, _) => await RecordSupplierPaymentAsync(), "wallet", 156, "Seçili tedarikçiye ödeme kaydet"));
         supBar.Controls.Add(supFlow);
 
         GridStyleHelper.ConfigureEnterpriseGrid(_gridSuppliers, _viewSuppliers);
@@ -72,7 +72,7 @@ public sealed class FinancialLedgerView : BaseModuleControl
         pFlow.Controls.Add(_dtFrom);
         pFlow.Controls.Add(new LabelControl { Text = "Bitiş:", Margin = new Padding(10, 7, 6, 0) });
         pFlow.Controls.Add(_dtTo);
-        pFlow.Controls.Add(GridStyleHelper.CreateToolbarButton("Dönem Hesapla", async (_, _) => await RefreshDataAsync(), primary: true, width: 120));
+        pFlow.Controls.Add(TreadixButtonStyles.CreateButton("Dönem Hesapla", ButtonVariant.Primary, async (s, _) => await TreadixButtonStyles.RunAsync((SimpleButton)s!, () => RefreshDataAsync(), "Hesaplanıyor...", false), "filter", 134, "Seçilen tarih aralığında kâr ve maliyet hesapla"));
         pBar.Controls.Add(pFlow);
 
         var summaryPanel = new PanelControl { Dock = DockStyle.Top, Height = 58, BorderStyle = BorderStyles.Simple, Padding = new Padding(14, 10, 14, 10) };
@@ -186,12 +186,12 @@ public sealed class FinancialLedgerView : BaseModuleControl
         });
     }
 
-    private async Task ExportCustomersExcelAsync()
+    private async Task<ButtonActionOutcome> ExportCustomersExcelAsync()
     {
         using var sfd = new SaveFileDialog { Filter = "Excel (*.xlsx)|*.xlsx", FileName = $"Treadix_Cari_Ekstre_{DateTime.Now:yyyyMMdd}.xlsx" };
-        if (sfd.ShowDialog(this) != DialogResult.OK) return;
+        if (sfd.ShowDialog(this) != DialogResult.OK) return ButtonActionOutcome.Cancelled;
 
-        await RunSafeAsync(async ct =>
+        return await RunSafeOutcomeAsync(async ct =>
         {
             using var scope = ScopeFactory.CreateScope();
             var tab = scope.ServiceProvider.GetRequiredService<TabularExportImportService>();
@@ -202,12 +202,12 @@ public sealed class FinancialLedgerView : BaseModuleControl
         });
     }
 
-    private async Task ExportCustomersPdfAsync()
+    private async Task<ButtonActionOutcome> ExportCustomersPdfAsync()
     {
         using var sfd = new SaveFileDialog { Filter = "PDF (*.pdf)|*.pdf", FileName = $"Treadix_Cari_Ekstre_{DateTime.Now:yyyyMMdd}.pdf" };
-        if (sfd.ShowDialog(this) != DialogResult.OK) return;
+        if (sfd.ShowDialog(this) != DialogResult.OK) return ButtonActionOutcome.Cancelled;
 
-        await RunSafeAsync(async ct =>
+        return await RunSafeOutcomeAsync(async ct =>
         {
             using var scope = ScopeFactory.CreateScope();
             var pdf = scope.ServiceProvider.GetRequiredService<PdfDocumentGenerator>();
