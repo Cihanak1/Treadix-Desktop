@@ -96,10 +96,13 @@ public sealed class InventoryCountView : BaseModuleControl
         GridStyleHelper.EnableEscapeToClose(dlg);
 
         var top = GridStyleHelper.CreateToolbarPanel(44);
-        var cmbWh = new LookUpEdit { Width = 220, Properties = { DataSource = warehouses, DisplayMember = "Name", ValueMember = "Id" } };
+        var cmbWh = new LookUpEdit { Width = 240 };
+        LookUpHelper.ConfigureWarehouseLookUp(cmbWh, "Sayım yapılacak depoyu seçin...");
+        cmbWh.Properties.DataSource = warehouses;
         var txtNote = new TextEdit { Width = 260 };
         txtNote.Properties.NullValuePrompt = "Sayım açıklaması...";
         txtNote.Properties.NullValuePromptShowForEmptyValue = true;
+        GridStyleHelper.StyleEditor(txtNote, "Sayım notu (isteğe bağlı)");
         var flow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
         flow.Controls.Add(new LabelControl { Text = "Depo:", Margin = new Padding(0, 8, 6, 0) });
         flow.Controls.Add(cmbWh);

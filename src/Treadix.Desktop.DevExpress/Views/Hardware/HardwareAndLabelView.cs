@@ -44,28 +44,30 @@ public sealed class HardwareAndLabelView : BaseModuleControl
         // Left settings + Right visual thermal label preview
         var split = new SplitContainerControl { Dock = DockStyle.Fill, SplitterPosition = 380, FixedPanel = SplitFixedPanel.Panel1 };
 
-        _cmbProduct.Properties.DisplayMember = "Code";
-        _cmbProduct.Properties.ValueMember = "Id";
-        _cmbProduct.Properties.NullText = "Ürün seçin...";
+        LookUpHelper.ConfigureProductLookUp(_cmbProduct, showPurchasePrice: false, showSalePrice: true, nullText: "Etiket basılacak ürünü seçin...");
         _cmbProduct.EditValueChanged += (_, _) => RenderLabelAndCommands();
 
         _cmbLabelSize.Properties.TextEditStyle = global::DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
         _cmbLabelSize.Properties.Items.AddRange(new object[] { "60 x 40 mm (Standart)", "80 x 50 mm (Geniş)", "100 x 60 mm (Depo Raf)" });
         _cmbLabelSize.SelectedIndex = 0;
+        GridStyleHelper.StyleEditor(_cmbLabelSize, "Termal etiket kağıt ölçüsü");
         _cmbLabelSize.SelectedIndexChanged += (_, _) => RenderLabelAndCommands();
 
         _cmbProtocol.Properties.TextEditStyle = global::DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
-        _cmbProtocol.Properties.Items.AddRange(new object[] { PrinterProtocol.Zpl2, PrinterProtocol.Epl, PrinterProtocol.EscPos });
+        _cmbProtocol.Properties.Items.AddRange(new object[] { "ZPL II (Zebra Termal)", "EPL (Eltron Masaüstü)", "ESC/POS (Fiş / Termal)" });
         _cmbProtocol.SelectedIndex = 0;
+        GridStyleHelper.StyleEditor(_cmbProtocol, "Termal yazıcı komut dili");
         _cmbProtocol.SelectedIndexChanged += (_, _) => RenderLabelAndCommands();
 
         _spCopies.Properties.MinValue = 1;
         _spCopies.Properties.MaxValue = 100;
         _spCopies.Properties.IsFloatValue = false;
+        GridStyleHelper.StyleEditor(_spCopies, "Basılacak kopya adedi");
 
         _txtPrinterName.Text = preferences.Current.DefaultPrinterName;
         _txtPrinterName.Properties.NullValuePrompt = "Windows Termal Yazıcı Adı";
         _txtPrinterName.Properties.NullValuePromptShowForEmptyValue = true;
+        GridStyleHelper.StyleEditor(_txtPrinterName, "Windows üzerinde kurulu termal yazıcı adı");
 
         var layout = new LayoutControl { Dock = DockStyle.Fill, Padding = new Padding(10) };
         layout.Root.GroupBordersVisible = false;
@@ -139,7 +141,12 @@ public sealed class HardwareAndLabelView : BaseModuleControl
         using (var scope = ScopeFactory.CreateScope())
         {
             var engine = scope.ServiceProvider.GetRequiredService<LabelDesignerEngine>();
-            var protocol = _cmbProtocol.SelectedItem is PrinterProtocol pr ? pr : PrinterProtocol.Zpl2;
+            var protocol = _cmbProtocol.SelectedIndex switch
+            {
+                1 => PrinterProtocol.Epl,
+                2 => PrinterProtocol.EscPos,
+                _ => PrinterProtocol.Zpl2
+            };
             var data = new LabelRenderData(p.Code, p.BrandName, p.TireSize, barcodeText, $"{p.SalePrice:N2} TL", dotText);
             _txtRawCommands.Text = engine.Render(protocol, data);
         }

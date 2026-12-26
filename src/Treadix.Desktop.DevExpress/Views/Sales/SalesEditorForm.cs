@@ -60,18 +60,16 @@ public sealed class SalesEditorForm : XtraForm
         var header = new PanelControl { Dock = DockStyle.Top, Height = 96, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(12, 8, 12, 8) };
 
         var row1 = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 36, WrapContents = false, BackColor = Color.Transparent };
-        _cmbCustomer.Width = 240;
-        _cmbCustomer.Properties.DisplayMember = "Name";
-        _cmbCustomer.Properties.ValueMember = "Id";
-        _cmbCustomer.Properties.NullText = "Perakende / Müşteri Seçin...";
+        _cmbCustomer.Width = 260;
+        LookUpHelper.ConfigureCustomerLookUp(_cmbCustomer, showBalance: _session.HasPermission("Sales.*"));
 
-        _cmbWarehouse.Width = 180;
-        _cmbWarehouse.Properties.DisplayMember = "Name";
-        _cmbWarehouse.Properties.ValueMember = "Id";
+        _cmbWarehouse.Width = 190;
+        LookUpHelper.ConfigureWarehouseLookUp(_cmbWarehouse);
 
-        _txtNote.Width = 240;
+        _txtNote.Width = 230;
         _txtNote.Properties.NullValuePrompt = "Belge açıklaması / plaka...";
         _txtNote.Properties.NullValuePromptShowForEmptyValue = true;
+        GridStyleHelper.StyleEditor(_txtNote, "Belge açıklaması veya araç plakası");
 
         row1.Controls.Add(new LabelControl { Text = "Müşteri:", Margin = new Padding(0, 7, 6, 0) });
         row1.Controls.Add(_cmbCustomer);
@@ -84,6 +82,7 @@ public sealed class SalesEditorForm : XtraForm
         _txtBarcode.Width = 155;
         _txtBarcode.Properties.NullValuePrompt = "Barkod / SKU + Enter";
         _txtBarcode.Properties.NullValuePromptShowForEmptyValue = true;
+        GridStyleHelper.StyleEditor(_txtBarcode, "Barkod veya SKU yazıp Enter'a basın");
         _txtBarcode.KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.Enter)
@@ -93,20 +92,20 @@ public sealed class SalesEditorForm : XtraForm
             }
         };
 
-        _cmbProduct.Width = 205;
-        _cmbProduct.Properties.DisplayMember = "Code";
-        _cmbProduct.Properties.ValueMember = "Id";
-        _cmbProduct.Properties.NullText = "Ürün seçin...";
+        _cmbProduct.Width = 240;
+        LookUpHelper.ConfigureProductLookUp(_cmbProduct, showPurchasePrice: false, showSalePrice: true);
 
         _spQty.Width = 64;
         _spQty.Properties.MinValue = 1;
         _spQty.Properties.MaxValue = 10000;
         _spQty.Properties.IsFloatValue = false;
+        GridStyleHelper.StyleEditor(_spQty, "Eklenecek lastik adedi");
 
         _spDiscount.Width = 64;
         _spDiscount.Properties.MinValue = 0;
         _spDiscount.Properties.MaxValue = 100;
         _spDiscount.Properties.EditMask = "n1";
+        GridStyleHelper.StyleEditor(_spDiscount, "Satır iskonto oranı (%)");
 
         row2.Controls.Add(new LabelControl { Text = "Barkod:", Margin = new Padding(0, 7, 4, 0) });
         row2.Controls.Add(_txtBarcode);

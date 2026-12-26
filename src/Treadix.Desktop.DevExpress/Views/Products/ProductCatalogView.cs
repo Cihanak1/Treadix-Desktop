@@ -67,18 +67,14 @@ public sealed class ProductCatalogView : BaseModuleControl
             }
         };
 
-        _cmbBrand.Width = 148;
-        _cmbBrand.Properties.NullText = "Tüm Markalar";
-        _cmbBrand.Properties.DisplayMember = "Name";
-        _cmbBrand.Properties.ValueMember = "Id";
-        GridStyleHelper.StyleEditor(_cmbBrand, "Markaya göre filtrele");
+        _cmbBrand.Width = 156;
+        LookUpHelper.ConfigureSimpleNameLookUp(_cmbBrand, "Marka", "Tüm Markalar", popupWidth: 230);
+        _cmbBrand.ToolTip = "Markaya göre filtrele";
         _cmbBrand.EditValueChanged += async (_, _) => { _currentPage = 1; await RefreshDataAsync(); };
 
-        _cmbSeason.Width = 136;
-        _cmbSeason.Properties.NullText = "Tüm Mevsimler";
-        _cmbSeason.Properties.DisplayMember = "Name";
-        _cmbSeason.Properties.ValueMember = "Id";
-        GridStyleHelper.StyleEditor(_cmbSeason, "Mevsime göre filtrele");
+        _cmbSeason.Width = 148;
+        LookUpHelper.ConfigureSimpleNameLookUp(_cmbSeason, "Mevsim", "Tüm Mevsimler", popupWidth: 210);
+        _cmbSeason.ToolTip = "Mevsime göre filtrele";
         _cmbSeason.EditValueChanged += async (_, _) => { _currentPage = 1; await RefreshDataAsync(); };
 
         _chkCriticalOnly.Properties.AutoWidth = true;

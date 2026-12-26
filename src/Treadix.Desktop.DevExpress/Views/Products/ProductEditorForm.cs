@@ -93,22 +93,14 @@ public sealed class ProductEditorForm : XtraForm
         _spPurchasePrice.EditValueChanged += (_, _) => UpdateMarginPreview();
         _spSalePrice.EditValueChanged += (_, _) => UpdateMarginPreview();
 
-        _cmbBrand.Properties.DisplayMember = "Name";
-        _cmbBrand.Properties.ValueMember = "Id";
-        _cmbBrand.Properties.NullText = "Marka seçin...";
+        LookUpHelper.ConfigureSimpleNameLookUp(_cmbBrand, "Marka", "Marka seçin...", popupWidth: 250);
         _cmbBrand.EditValueChanged += async (_, _) => await FilterPatternsByBrandAsync();
 
-        _cmbPattern.Properties.DisplayMember = "Name";
-        _cmbPattern.Properties.ValueMember = "Id";
-        _cmbPattern.Properties.NullText = "Desen seçin...";
+        LookUpHelper.ConfigureSimpleNameLookUp(_cmbPattern, "Desen", "Desen seçin...", popupWidth: 260);
 
-        _cmbSeason.Properties.DisplayMember = "Name";
-        _cmbSeason.Properties.ValueMember = "Id";
-        _cmbSeason.Properties.NullText = "Mevsim seçin...";
+        LookUpHelper.ConfigureSimpleNameLookUp(_cmbSeason, "Mevsim", "Mevsim seçin...", popupWidth: 220);
 
-        _cmbInitWarehouse.Properties.DisplayMember = "Name";
-        _cmbInitWarehouse.Properties.ValueMember = "Id";
-        _cmbInitWarehouse.Properties.NullText = "Açılış deposu (isteğe bağlı)...";
+        LookUpHelper.ConfigureWarehouseLookUp(_cmbInitWarehouse, "Açılış deposu (isteğe bağlı)...");
 
         _lblDotStatus.Font = new Font("Segoe UI", 8.5f, FontStyle.Italic);
         _lblMarginPreview.Font = new Font("Consolas", 9.5f, FontStyle.Bold);

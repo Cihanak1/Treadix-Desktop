@@ -54,10 +54,8 @@ public sealed class AdminCenterView : BaseModuleControl
         var tabRoles = new XtraTabPage { Text = "Rol ve Yetki Matrisi" };
         var rBar = GridStyleHelper.CreateToolbarPanel(48);
         var rFlow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
-        _cmbRole.Width = 200;
-        _cmbRole.Properties.DisplayMember = "Ad";
-        _cmbRole.Properties.ValueMember = "Id";
-        _cmbRole.Properties.NullText = "Rol seçiniz...";
+        _cmbRole.Width = 210;
+        LookUpHelper.ConfigureSimpleNameLookUp(_cmbRole, "Rol", "Rol seçiniz...", displayMember: "Ad", valueMember: "Id", popupWidth: 230);
         _cmbRole.EditValueChanged += async (_, _) => await LoadSelectedRolePermissionsAsync();
         rFlow.Controls.Add(new LabelControl { Text = "Rol:", Margin = new Padding(0, 7, 6, 0) });
         rFlow.Controls.Add(_cmbRole);
@@ -206,10 +204,13 @@ public sealed class AdminCenterView : BaseModuleControl
         var roles = await auth.GetRolesAsync();
 
         using var dlg = new XtraForm { Text = "Yeni Kullanıcı Oluştur", Size = new Size(440, 320), StartPosition = FormStartPosition.CenterParent };
+        GridStyleHelper.EnableEscapeToClose(dlg);
         var txtU = new TextEdit(); var txtFull = new TextEdit(); var txtMail = new TextEdit(); var txtPass = new TextEdit();
         txtPass.Properties.UseSystemPasswordChar = true;
         var localizedRoles = roles.Select(r => new { r.Id, Ad = TurkishDisplayLocalizer.RoleDisplayName(r.Name) }).ToList();
-        var cmbR = new LookUpEdit { Properties = { DataSource = localizedRoles, DisplayMember = "Ad", ValueMember = "Id", NullText = "Rol seçiniz..." } };
+        var cmbR = new LookUpEdit();
+        LookUpHelper.ConfigureSimpleNameLookUp(cmbR, "Rol", "Rol seçiniz...", displayMember: "Ad", valueMember: "Id", popupWidth: 230);
+        cmbR.Properties.DataSource = localizedRoles;
         if (localizedRoles.Count > 0) cmbR.EditValue = localizedRoles.Last().Id;
 
         var layout = new LayoutControl { Dock = DockStyle.Fill };
