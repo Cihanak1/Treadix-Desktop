@@ -43,19 +43,18 @@ public sealed class StockManagementView : BaseModuleControl
         var leftBar = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
         var rightBar = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
 
-        leftBar.Controls.Add(GridStyleHelper.CreateToolbarButton("Stok Giriş (+)", async (_, _) => await AdjustSelectedStockAsync(isEntry: true), primary: true, width: 112));
-        leftBar.Controls.Add(GridStyleHelper.CreateToolbarButton("Stok Çıkış (-)", async (_, _) => await AdjustSelectedStockAsync(isEntry: false), width: 112));
-        leftBar.Controls.Add(GridStyleHelper.CreateToolbarButton("PDF Stok Raporu", async (_, _) => await ExportStockPdfAsync(), width: 128));
+        leftBar.Controls.Add(TreadixButtonStyles.CreateButton("Stok Giriş (+)", ButtonVariant.Primary, async (_, _) => await AdjustSelectedStockAsync(isEntry: true), "plus", 128, "Seçili ürün için hızlı stok girişi"));
+        leftBar.Controls.Add(TreadixButtonStyles.CreateButton("Stok Çıkış (-)", ButtonVariant.Secondary, async (_, _) => await AdjustSelectedStockAsync(isEntry: false), "stock", 124, "Seçili ürün için hızlı stok çıkışı"));
+        leftBar.Controls.Add(TreadixButtonStyles.CreateButton("PDF Stok Raporu", ButtonVariant.Secondary, async (_, _) => await ExportStockPdfAsync(), "pdf", 142, "Güncel depo stok listesini PDF olarak indir"));
 
-        _cmbWarehouse.Width = 150;
-        _cmbWarehouse.Properties.NullText = "Tüm Depolar";
-        _cmbWarehouse.Properties.DisplayMember = "Name";
-        _cmbWarehouse.Properties.ValueMember = "Id";
+        _cmbWarehouse.Width = 170;
+        LookUpHelper.ConfigureWarehouseLookUp(_cmbWarehouse, "Tüm Depolar");
         _cmbWarehouse.EditValueChanged += async (_, _) => await RefreshDataAsync();
 
-        _txtSearch.Width = 180;
+        _txtSearch.Width = 185;
         _txtSearch.Properties.NullValuePrompt = "SKU veya marka ara...";
         _txtSearch.Properties.NullValuePromptShowForEmptyValue = true;
+        GridStyleHelper.StyleEditor(_txtSearch, "SKU veya marka yazıp Enter'a basın");
         _txtSearch.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await RefreshDataAsync(); } };
 
         _chkCritical.AutoSize = true;
@@ -65,7 +64,7 @@ public sealed class StockManagementView : BaseModuleControl
         rightBar.Controls.Add(_txtSearch);
         rightBar.Controls.Add(_cmbWarehouse);
         rightBar.Controls.Add(_chkCritical);
-        rightBar.Controls.Add(GridStyleHelper.CreateToolbarButton("Yenile", async (_, _) => await RefreshDataAsync(), width: 76));
+        rightBar.Controls.Add(TreadixButtonStyles.CreateButton("Yenile", ButtonVariant.Ghost, async (_, _) => await RefreshDataAsync(), "refresh", 92, "Stok verilerini yenile"));
 
         toolbar.Controls.Add(rightBar);
         toolbar.Controls.Add(leftBar);
@@ -153,23 +152,18 @@ public sealed class StockManagementView : BaseModuleControl
     {
         if (e.Column.FieldName is not ("Miktar" or "Durum")) return;
         var qty = _viewStock.GetRowCellValue(e.RowHandle, "Miktar") is int q ? q : 0;
-        if (qty < 4)
+        if (qty <= 4)
         {
-            e.Appearance.BackColor = ThemeManager.StatusDangerBg;
-            e.Appearance.ForeColor = ThemeManager.StatusDanger;
-            e.Appearance.Font = new Font("Consolas", 9.5f, FontStyle.Bold);
-        }
-        else if (qty == 4)
-        {
-            e.Appearance.BackColor = ThemeManager.StatusWarningBg;
-            e.Appearance.ForeColor = ThemeManager.StatusWarning;
-            e.Appearance.Font = new Font("Consolas", 9.5f, FontStyle.Bold);
+            GridStyleHelper.ApplyCriticalCellAppearance(e, isCritical: qty < 4, isWarning: qty == 4);
         }
         else
         {
             e.Appearance.BackColor = ThemeManager.StatusSuccessBg;
             e.Appearance.ForeColor = ThemeManager.StatusSuccess;
-            e.Appearance.Font = new Font("Consolas", 9.5f, FontStyle.Bold);
+            e.Appearance.Font = DevExpressThemeManager.MonoBoldFont;
+            e.Appearance.Options.UseBackColor = true;
+            e.Appearance.Options.UseForeColor = true;
+            e.Appearance.Options.UseFont = true;
         }
     }
 
