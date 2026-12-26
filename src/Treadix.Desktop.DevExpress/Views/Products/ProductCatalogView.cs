@@ -359,7 +359,7 @@ public sealed class ProductCatalogView : BaseModuleControl
         using var sfd = new SaveFileDialog { Filter = "Excel Dosyası (*.xlsx)|*.xlsx", FileName = $"Treadix_Urunler_{DateTime.Now:yyyyMMdd_HHmm}.xlsx" };
         if (sfd.ShowDialog(this) != DialogResult.OK) return ButtonActionOutcome.Cancelled;
 
-        await RunSafeAsync(async ct =>
+        return await RunSafeOutcomeAsync(async ct =>
         {
             using var scope = ScopeFactory.CreateScope();
             var exporter = scope.ServiceProvider.GetRequiredService<TabularExportImportService>();
@@ -371,7 +371,6 @@ public sealed class ProductCatalogView : BaseModuleControl
             await exporter.ExportToExcelAsync(sfd.FileName, "Ürünler", headers, rows, ct);
             Notifications.Success("Excel Aktarımı", $"Dosya kaydedildi: {Path.GetFileName(sfd.FileName)}");
         });
-        return ButtonActionOutcome.Success;
     }
 
     private async Task<ButtonActionOutcome> ImportExcelAsync()
@@ -384,7 +383,7 @@ public sealed class ProductCatalogView : BaseModuleControl
         using var ofd = new OpenFileDialog { Filter = "Excel Dosyası (*.xlsx)|*.xlsx" };
         if (ofd.ShowDialog(this) != DialogResult.OK) return ButtonActionOutcome.Cancelled;
 
-        await RunSafeAsync(async ct =>
+        return await RunSafeOutcomeAsync(async ct =>
         {
             using var scope = ScopeFactory.CreateScope();
             var importer = scope.ServiceProvider.GetRequiredService<ProductBulkImportService>();
@@ -395,6 +394,5 @@ public sealed class ProductCatalogView : BaseModuleControl
                 "Excel İçe Aktarım Raporu", MessageBoxButtons.OK, MessageBoxIcon.Information);
             await RefreshDataAsync(ct);
         });
-        return ButtonActionOutcome.Success;
     }
 }

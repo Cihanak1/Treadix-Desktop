@@ -282,12 +282,19 @@ public sealed class MainShellForm : FluentDesignForm
             Margin = new Padding(0, 0, 8, 0),
             EditValue = null
         };
-        _txtGlobalSearch.Properties.NullText = "Ürün, barkod veya belge ara (Ctrl+K)...";
         _txtGlobalSearch.Properties.NullValuePrompt = "Ürün, barkod veya belge ara (Ctrl+K)...";
         _txtGlobalSearch.Properties.NullValuePromptShowForEmptyValue = true;
-        _txtGlobalSearch.Properties.Appearance.ForeColor = _themeManager.TextPrimary;
         _txtGlobalSearch.Properties.Buttons[0].Kind = ButtonPredefines.Search;
         _txtGlobalSearch.Properties.Buttons[0].ToolTip = "Genel arama (Ctrl+K)";
+        _txtGlobalSearch.Paint += (_, e) =>
+        {
+            if (string.IsNullOrEmpty(_txtGlobalSearch.Text) && !_txtGlobalSearch.ContainsFocus)
+            {
+                var rect = new Rectangle(10, 0, Math.Max(0, _txtGlobalSearch.Width - 36), _txtGlobalSearch.Height);
+                TextRenderer.DrawText(e.Graphics, "Ürün, barkod veya belge ara (Ctrl+K)...", DevExpressThemeManager.UiSmallFont, rect, _themeManager.TextMuted,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            }
+        };
         GridStyleHelper.StyleEditor(_txtGlobalSearch, "Ürün, ebat, barkod veya modül adı arayın (Ctrl+K)");
         _txtGlobalSearch.KeyDown += (_, e) =>
         {
@@ -457,22 +464,53 @@ public sealed class MainShellForm : FluentDesignForm
         _moduleFactories["settings"] = sp => sp.GetRequiredService<Views.Settings.SettingsView>();
     }
 
+    public bool CanAccessModule(string key) => key.ToLowerInvariant() switch
+    {
+        "dashboard" => _session.IsAuthenticated,
+        "products" or "stock" => _session.HasPermission("Stock.*"),
+        "warehouses" or "inventory" => _session.HasPermission("Warehouse.*"),
+        "sales" => _session.HasPermission("Sales.*"),
+        "purchases" => _session.HasPermission("Purchase.*"),
+        "finance" => _session.HasPermission("Sales.*") || _session.HasPermission("Purchase.*"),
+        "masterdata" => _session.HasPermission("Stock.*") || _session.HasPermission("Admin.*"),
+        "hardware" => _session.HasPermission("Stock.*") || _session.HasPermission("Warehouse.*"),
+        "ai" => _session.IsAuthenticated,
+        "admin" => _session.HasPermission("Admin.*"),
+        "settings" => _session.IsAuthenticated,
+        _ => _session.HasPermission("Admin.*")
+    };
+
     private async Task HandleDashboardNavigationAsync(string target)
     {
         if (target == "new-sale")
         {
+            if (!CanAccessModule("sales"))
+            {
+                _notifications.Warning("Yetkisiz Erişim", "Satış belgesi oluşturmak için Sales.* yetkisi gereklidir.");
+                return;
+            }
             await NavigateToModuleAsync("sales");
             _activeModule?.OnNewRequested();
             return;
         }
         if (target == "new-purchase")
         {
+            if (!CanAccessModule("purchases"))
+            {
+                _notifications.Warning("Yetkisiz Erişim", "Alış belgesi oluşturmak için Purchase.* yetkisi gereklidir.");
+                return;
+            }
             await NavigateToModuleAsync("purchases");
             _activeModule?.OnNewRequested();
             return;
         }
         if (target == "new-product")
         {
+            if (!CanAccessModule("products"))
+            {
+                _notifications.Warning("Yetkisiz Erişim", "Ürün eklemek için Stock.* yetkisi gereklidir.");
+                return;
+            }
             await NavigateToModuleAsync("products");
             _activeModule?.OnNewRequested();
             return;
@@ -574,6 +612,12 @@ public sealed class MainShellForm : FluentDesignForm
         if (!_moduleFactories.TryGetValue(key, out var factory))
             return;
 
+        if (!CanAccessModule(key))
+        {
+            _notifications.Warning("Yetkisiz Erişim", $"Bu modüle ({key}) erişim yetkiniz bulunmamaktadır.");
+            return;
+        }
+
         _activeModuleKey = key;
         if (_navElements.TryGetValue(key, out var navEl))
             _accordion.SelectedElement = navEl;
@@ -619,6 +663,18 @@ public sealed class MainShellForm : FluentDesignForm
 
     private async Task RefreshShellCountersAsync()
     {
+        if (!_session.HasPermission("Stock.*") && !_session.HasPermission("Warehouse.*"))
+        {
+            _cachedProductCount = 0;
+            _cachedCriticalCount = 0;
+            if (!IsDisposed)
+            {
+                _btnNotifications.Text = "Uyarılar";
+                UpdateStatusBarLeft();
+            }
+            return;
+        }
+
         try
         {
             using var scope = _scopeFactory.CreateScope();
@@ -663,7 +719,7 @@ public sealed class MainShellForm : FluentDesignForm
 
         foreach (var (key, el) in _navElements)
         {
-            if (el.Text.Contains(q, StringComparison.OrdinalIgnoreCase))
+            if (el.Enabled && el.Text.Contains(q, StringComparison.OrdinalIgnoreCase))
             {
                 _ = NavigateToModuleAsync(key);
                 return;
@@ -709,6 +765,11 @@ public sealed class MainShellForm : FluentDesignForm
         _accordion.Appearance.Item.Pressed.Options.UseBackColor = true;
         _accordion.Appearance.Item.Pressed.Options.UseForeColor = true;
 
+        _accordion.Appearance.Item.Disabled.BackColor = _themeManager.RailBackground;
+        _accordion.Appearance.Item.Disabled.ForeColor = Color.FromArgb(95, 112, 132);
+        _accordion.Appearance.Item.Disabled.Options.UseBackColor = true;
+        _accordion.Appearance.Item.Disabled.Options.UseForeColor = true;
+
         RefreshNavigationIconHighlights();
 
         // Üst Çubuk & Alt Durum Çubuğu
@@ -742,6 +803,11 @@ public sealed class MainShellForm : FluentDesignForm
         _lblUserAvatar.Text = string.IsNullOrEmpty(initials) ? "TR" : initials;
         _lblUserFullName.Text = fullName;
         _lblUserRole.Text = roleTr;
+
+        foreach (var (key, el) in _navElements)
+        {
+            el.Enabled = CanAccessModule(key);
+        }
 
         ApplyThemeVisuals();
         UpdateStatusBarLeft();

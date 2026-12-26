@@ -186,12 +186,12 @@ public sealed class FinancialLedgerView : BaseModuleControl
         });
     }
 
-    private async Task ExportCustomersExcelAsync()
+    private async Task<ButtonActionOutcome> ExportCustomersExcelAsync()
     {
         using var sfd = new SaveFileDialog { Filter = "Excel (*.xlsx)|*.xlsx", FileName = $"Treadix_Cari_Ekstre_{DateTime.Now:yyyyMMdd}.xlsx" };
-        if (sfd.ShowDialog(this) != DialogResult.OK) return;
+        if (sfd.ShowDialog(this) != DialogResult.OK) return ButtonActionOutcome.Cancelled;
 
-        await RunSafeAsync(async ct =>
+        return await RunSafeOutcomeAsync(async ct =>
         {
             using var scope = ScopeFactory.CreateScope();
             var tab = scope.ServiceProvider.GetRequiredService<TabularExportImportService>();
@@ -202,12 +202,12 @@ public sealed class FinancialLedgerView : BaseModuleControl
         });
     }
 
-    private async Task ExportCustomersPdfAsync()
+    private async Task<ButtonActionOutcome> ExportCustomersPdfAsync()
     {
         using var sfd = new SaveFileDialog { Filter = "PDF (*.pdf)|*.pdf", FileName = $"Treadix_Cari_Ekstre_{DateTime.Now:yyyyMMdd}.pdf" };
-        if (sfd.ShowDialog(this) != DialogResult.OK) return;
+        if (sfd.ShowDialog(this) != DialogResult.OK) return ButtonActionOutcome.Cancelled;
 
-        await RunSafeAsync(async ct =>
+        return await RunSafeOutcomeAsync(async ct =>
         {
             using var scope = ScopeFactory.CreateScope();
             var pdf = scope.ServiceProvider.GetRequiredService<PdfDocumentGenerator>();

@@ -62,6 +62,7 @@ public sealed class DashboardView : BaseModuleControl
     private DashboardSummary? _lastSummary;
     private ExtendedDashboardAnalytics? _lastExt;
     private bool _lastCanSales;
+    private bool _lastCanPurchase;
     private bool _lastCanStock;
 
     public event EventHandler<string>? NavigateRequested;
@@ -138,9 +139,9 @@ public sealed class DashboardView : BaseModuleControl
             Margin = new Padding(0, 0, 0, 10),
             BackColor = Color.Transparent
         };
-        chartGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 44));
-        chartGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 28));
-        chartGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 28));
+        chartGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40));
+        chartGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 26));
+        chartGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 34));
 
         _chartTrend.Dock = DockStyle.Fill;
         _chartTrend.BorderOptions.Visibility = DefaultBoolean.False;
@@ -391,6 +392,7 @@ public sealed class DashboardView : BaseModuleControl
             var canStockValue = canStock || canPurchase || canSales;
 
             _lastCanSales = canSales;
+            _lastCanPurchase = canPurchase;
             _lastCanStock = canStockArea;
 
             _btnNewSale.Enabled = canSales;
@@ -521,36 +523,41 @@ public sealed class DashboardView : BaseModuleControl
     {
         if (_lastSummary is null || _lastExt is null) return;
 
-        // 1. Satış & Alış 7 Günlük Çizgi Grafiği (1366x768'de tüm tarihler görünür)
+        // 1. Satış & Alış 7 Günlük Çizgi Grafiği (Sales.* ve Purchase.* yetkilerine göre ayrı ayrı filtrelenir)
         _chartTrend.Series.Clear();
         _chartTrend.BackColor = ThemeManager.SurfacePanel;
-        var hasTrend = _lastCanSales && _lastSummary.WeeklySalesTrend.Any(p => p.SalesAmount > 0m || p.PurchaseAmount > 0m);
-        if (hasTrend)
+        var hasSalesTrend = _lastCanSales && _lastSummary.WeeklySalesTrend.Any(p => p.SalesAmount > 0m);
+        var hasPurchaseTrend = _lastCanPurchase && _lastSummary.WeeklySalesTrend.Any(p => p.PurchaseAmount > 0m);
+        if ((_lastCanSales || _lastCanPurchase) && (hasSalesTrend || hasPurchaseTrend))
         {
-            var sSales = new Series("Satış", ViewType.Line);
-            var sPurch = new Series("Alış", ViewType.Line);
-            foreach (var pt in _lastSummary.WeeklySalesTrend)
+            if (_lastCanSales)
             {
-                var shortDay = pt.Date.ToString("dd.MM");
-                sSales.Points.Add(new SeriesPoint(shortDay, (double)pt.SalesAmount));
-                sPurch.Points.Add(new SeriesPoint(shortDay, (double)pt.PurchaseAmount));
+                var sSales = new Series("Satış", ViewType.Line);
+                foreach (var pt in _lastSummary.WeeklySalesTrend)
+                    sSales.Points.Add(new SeriesPoint(pt.Date.ToString("dd.MM"), (double)pt.SalesAmount));
+                if (sSales.View is LineSeriesView sv)
+                {
+                    sv.Color = ThemeManager.SalesChartColor;
+                    sv.LineStyle.Thickness = 2;
+                    sv.MarkerVisibility = DefaultBoolean.True;
+                    sv.LineMarkerOptions.Size = 7;
+                }
+                _chartTrend.Series.Add(sSales);
             }
-            if (sSales.View is LineSeriesView sv)
+            if (_lastCanPurchase)
             {
-                sv.Color = ThemeManager.SalesChartColor;
-                sv.LineStyle.Thickness = 2;
-                sv.MarkerVisibility = DefaultBoolean.True;
-                sv.LineMarkerOptions.Size = 7;
+                var sPurch = new Series("Alış", ViewType.Line);
+                foreach (var pt in _lastSummary.WeeklySalesTrend)
+                    sPurch.Points.Add(new SeriesPoint(pt.Date.ToString("dd.MM"), (double)pt.PurchaseAmount));
+                if (sPurch.View is LineSeriesView pv)
+                {
+                    pv.Color = ThemeManager.PurchaseChartColor;
+                    pv.LineStyle.Thickness = 2;
+                    pv.MarkerVisibility = DefaultBoolean.True;
+                    pv.LineMarkerOptions.Size = 7;
+                }
+                _chartTrend.Series.Add(sPurch);
             }
-            if (sPurch.View is LineSeriesView pv)
-            {
-                pv.Color = ThemeManager.PurchaseChartColor;
-                pv.LineStyle.Thickness = 2;
-                pv.MarkerVisibility = DefaultBoolean.True;
-                pv.LineMarkerOptions.Size = 7;
-            }
-            _chartTrend.Series.Add(sSales);
-            _chartTrend.Series.Add(sPurch);
             _chartTrend.Legend.Visibility = DefaultBoolean.True;
             _chartTrend.Legend.AlignmentHorizontal = LegendAlignmentHorizontal.Right;
             _chartTrend.Legend.AlignmentVertical = LegendAlignmentVertical.TopOutside;
@@ -577,9 +584,9 @@ public sealed class DashboardView : BaseModuleControl
         }
         else
         {
-            _chartTrend.EmptyChartText.Text = _lastCanSales
+            _chartTrend.EmptyChartText.Text = (_lastCanSales || _lastCanPurchase)
                 ? "Son 7 günde onaylı satış veya alış hareketi bulunmuyor."
-                : "Satış ve alış trendi için yetki gerekli (Sales.*).";
+                : "Satış veya alış trendi için yetki gerekli (Sales.* / Purchase.*).";
             _chartTrend.EmptyChartText.TextColor = ThemeManager.TextMuted;
         }
 
@@ -618,17 +625,14 @@ public sealed class DashboardView : BaseModuleControl
             _chartBrands.EmptyChartText.TextColor = ThemeManager.TextMuted;
         }
 
-        // 3. Depo Stokları (1366x768'de hem depo adları hem adetler birlikte görünür)
+        // 3. Depo Stokları (1366x768'de depo adları kesilmeden adetlerle birlikte görünür)
         _chartWarehouses.Series.Clear();
         _chartWarehouses.BackColor = ThemeManager.SurfacePanel;
         if (_lastCanStock && _lastExt.WarehouseStocks.Count > 0)
         {
             var sWh = new Series("Depo", ViewType.Bar);
             foreach (var w in _lastExt.WarehouseStocks.Take(6))
-            {
-                var shortName = w.WarehouseName.Length > 14 ? w.WarehouseName[..13] + "…" : w.WarehouseName;
-                sWh.Points.Add(new SeriesPoint(shortName, w.TotalUnits));
-            }
+                sWh.Points.Add(new SeriesPoint(w.WarehouseName, w.TotalUnits));
             if (sWh.View is SideBySideBarSeriesView bv)
             {
                 bv.Color = ThemeManager.IsDark ? Color.FromArgb(120, 152, 188) : Color.FromArgb(51, 78, 108);
@@ -657,12 +661,12 @@ public sealed class DashboardView : BaseModuleControl
                 wDiag.AxisX.Label.Visible = true;
                 wDiag.AxisX.Label.TextColor = ThemeManager.TextPrimary;
                 wDiag.AxisX.Label.Font = DevExpressThemeManager.UiSmallFont;
-                wDiag.AxisX.Label.MaxWidth = 96;
+                wDiag.AxisX.Label.MaxWidth = 152;
                 wDiag.AxisX.Label.ResolveOverlappingOptions.AllowHide = false;
                 wDiag.AxisX.QualitativeScaleOptions.AutoGrid = false;
                 wDiag.AxisY.Visibility = DefaultBoolean.False;
                 wDiag.AxisY.GridLines.Visible = false;
-                wDiag.AxisY.WholeRange.SideMarginsValue = 0.25;
+                wDiag.AxisY.WholeRange.SideMarginsValue = 0.30;
             }
         }
         else
@@ -700,14 +704,20 @@ public sealed class DashboardView : BaseModuleControl
 
         foreach (var lbl in _kpiTitleLabels)
         {
-            lbl.Appearance.ForeColor = ThemeManager.TextMuted;
+            lbl.Appearance.ForeColor = ThemeManager.TextSecondary;
             lbl.Appearance.Options.UseForeColor = true;
         }
 
         foreach (var lbl in _kpiSubLabels)
         {
-            lbl.Appearance.ForeColor = ThemeManager.TextMuted;
+            lbl.Appearance.ForeColor = ThemeManager.IsDark ? Color.FromArgb(184, 199, 217) : ThemeManager.TextMuted;
             lbl.Appearance.Options.UseForeColor = true;
+        }
+
+        foreach (var valLbl in new[] { _kpiTotalTiresVal, _kpiStockValueVal, _kpiSalesVal, _kpiReceivablesVal })
+        {
+            valLbl.Appearance.ForeColor = ThemeManager.TextPrimary;
+            valLbl.Appearance.Options.UseForeColor = true;
         }
 
         foreach (var card in _surfaceCards)

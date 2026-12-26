@@ -154,11 +154,11 @@ public sealed class InventoryCountView : BaseModuleControl
         });
     }
 
-    private async Task ConfirmSelectedCountAsync()
+    private async Task<ButtonActionOutcome> ConfirmSelectedCountAsync()
     {
-        if (_view.FocusedRowHandle < 0) return;
+        if (_view.FocusedRowHandle < 0) return ButtonActionOutcome.NoOperation;
         var id = (long)_view.GetRowCellValue(_view.FocusedRowHandle, "Id");
-        await RunSafeAsync(async ct =>
+        return await RunSafeOutcomeAsync(async ct =>
         {
             using var scope = ScopeFactory.CreateScope();
             var wf = scope.ServiceProvider.GetRequiredService<DocumentWorkflowService>();
@@ -168,11 +168,11 @@ public sealed class InventoryCountView : BaseModuleControl
         }, "Sayım Onay Hatası");
     }
 
-    private async Task DeleteSelectedCountAsync()
+    private async Task<ButtonActionOutcome> DeleteSelectedCountAsync()
     {
-        if (_view.FocusedRowHandle < 0) return;
+        if (_view.FocusedRowHandle < 0) return ButtonActionOutcome.NoOperation;
         var id = (long)_view.GetRowCellValue(_view.FocusedRowHandle, "Id");
-        await RunSafeAsync(async ct =>
+        return await RunSafeOutcomeAsync(async ct =>
         {
             using var scope = ScopeFactory.CreateScope();
             var crud = scope.ServiceProvider.GetRequiredService<DocumentQueryAndCrudService>();

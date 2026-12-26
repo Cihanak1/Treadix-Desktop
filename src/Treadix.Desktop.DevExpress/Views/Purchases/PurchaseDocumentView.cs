@@ -101,11 +101,11 @@ public sealed class PurchaseDocumentView : BaseModuleControl
 
     private long? SelectedId => _view.FocusedRowHandle >= 0 && _view.GetRowCellValue(_view.FocusedRowHandle, "Id") is long id ? id : null;
 
-    private async Task ConfirmSelectedAsync()
+    private async Task<ButtonActionOutcome> ConfirmSelectedAsync()
     {
         var id = SelectedId;
-        if (!id.HasValue) return;
-        await RunSafeAsync(async ct =>
+        if (!id.HasValue) return ButtonActionOutcome.NoOperation;
+        return await RunSafeOutcomeAsync(async ct =>
         {
             using var scope = ScopeFactory.CreateScope();
             var wf = scope.ServiceProvider.GetRequiredService<DocumentWorkflowService>();
@@ -115,14 +115,14 @@ public sealed class PurchaseDocumentView : BaseModuleControl
         }, "Alış Onay Hatası");
     }
 
-    private async Task CancelSelectedAsync()
+    private async Task<ButtonActionOutcome> CancelSelectedAsync()
     {
         var id = SelectedId;
-        if (!id.HasValue) return;
+        if (!id.HasValue) return ButtonActionOutcome.NoOperation;
         if (!Notifications.Confirm("Alış İptali", $"ALS-{id.Value:0000} belgesini iptal edip stok girişini geri almak istiyor musunuz?"))
-            return;
+            return ButtonActionOutcome.Cancelled;
 
-        await RunSafeAsync(async ct =>
+        return await RunSafeOutcomeAsync(async ct =>
         {
             using var scope = ScopeFactory.CreateScope();
             var crud = scope.ServiceProvider.GetRequiredService<DocumentQueryAndCrudService>();
@@ -132,14 +132,14 @@ public sealed class PurchaseDocumentView : BaseModuleControl
         }, "Alış İptal Hatası");
     }
 
-    private async Task ExportPdfAsync()
+    private async Task<ButtonActionOutcome> ExportPdfAsync()
     {
         var id = SelectedId;
-        if (!id.HasValue) return;
+        if (!id.HasValue) return ButtonActionOutcome.NoOperation;
         using var sfd = new SaveFileDialog { Filter = "PDF Belgesi (*.pdf)|*.pdf", FileName = $"Treadix_Alis_ALS-{id.Value:0000}.pdf" };
-        if (sfd.ShowDialog(this) != DialogResult.OK) return;
+        if (sfd.ShowDialog(this) != DialogResult.OK) return ButtonActionOutcome.Cancelled;
 
-        await RunSafeAsync(async ct =>
+        return await RunSafeOutcomeAsync(async ct =>
         {
             using var scope = ScopeFactory.CreateScope();
             var crud = scope.ServiceProvider.GetRequiredService<DocumentQueryAndCrudService>();

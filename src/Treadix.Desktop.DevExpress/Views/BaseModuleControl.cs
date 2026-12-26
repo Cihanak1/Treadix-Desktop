@@ -55,19 +55,34 @@ public abstract class BaseModuleControl : XtraUserControl
 
     protected async Task RunSafeAsync(Func<CancellationToken, Task> action, string? errorTitle = null)
     {
+        await RunSafeOutcomeAsync(action, errorTitle);
+    }
+
+    protected Task<ButtonActionOutcome> RunSafeOutcomeAsync(Func<CancellationToken, Task> action, string? errorTitle = null)
+    {
+        return RunSafeOutcomeAsync(async ct =>
+        {
+            await action(ct);
+            return ButtonActionOutcome.Success;
+        }, errorTitle);
+    }
+
+    protected async Task<ButtonActionOutcome> RunSafeOutcomeAsync(Func<CancellationToken, Task<ButtonActionOutcome>> action, string? errorTitle = null)
+    {
         var ct = ResetOperationToken();
         try
         {
             Cursor = Cursors.WaitCursor;
-            await action(ct);
+            return await action(ct);
         }
         catch (OperationCanceledException)
         {
-            // İptal edilen işlem sessizce yoksayılır.
+            return ButtonActionOutcome.Cancelled;
         }
         catch (Exception ex)
         {
             Notifications.Error(errorTitle ?? ModuleTitle, ex.Message);
+            return ButtonActionOutcome.Error;
         }
         finally
         {

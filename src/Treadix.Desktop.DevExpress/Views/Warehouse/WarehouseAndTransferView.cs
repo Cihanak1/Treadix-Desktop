@@ -165,11 +165,11 @@ public sealed class WarehouseAndTransferView : BaseModuleControl
         });
     }
 
-    private async Task ConfirmSelectedTransferAsync()
+    private async Task<ButtonActionOutcome> ConfirmSelectedTransferAsync()
     {
-        if (_viewTransfers.FocusedRowHandle < 0) return;
+        if (_viewTransfers.FocusedRowHandle < 0) return ButtonActionOutcome.NoOperation;
         var id = (long)_viewTransfers.GetRowCellValue(_viewTransfers.FocusedRowHandle, "Id");
-        await RunSafeAsync(async ct =>
+        return await RunSafeOutcomeAsync(async ct =>
         {
             using var scope = ScopeFactory.CreateScope();
             var wf = scope.ServiceProvider.GetRequiredService<DocumentWorkflowService>();
@@ -179,14 +179,14 @@ public sealed class WarehouseAndTransferView : BaseModuleControl
         }, "Transfer Onay Hatası");
     }
 
-    private async Task CancelSelectedTransferAsync()
+    private async Task<ButtonActionOutcome> CancelSelectedTransferAsync()
     {
-        if (_viewTransfers.FocusedRowHandle < 0) return;
+        if (_viewTransfers.FocusedRowHandle < 0) return ButtonActionOutcome.NoOperation;
         var id = (long)_viewTransfers.GetRowCellValue(_viewTransfers.FocusedRowHandle, "Id");
         if (!Notifications.Confirm("Transfer İptali", $"TRF-{id:0000} transferini iptal edip stokları geri almak istiyor musunuz?"))
-            return;
+            return ButtonActionOutcome.Cancelled;
 
-        await RunSafeAsync(async ct =>
+        return await RunSafeOutcomeAsync(async ct =>
         {
             using var scope = ScopeFactory.CreateScope();
             var crud = scope.ServiceProvider.GetRequiredService<DocumentQueryAndCrudService>();
@@ -196,11 +196,11 @@ public sealed class WarehouseAndTransferView : BaseModuleControl
         }, "Transfer İptal Hatası");
     }
 
-    private async Task DeletePendingTransferAsync()
+    private async Task<ButtonActionOutcome> DeletePendingTransferAsync()
     {
-        if (_viewTransfers.FocusedRowHandle < 0) return;
+        if (_viewTransfers.FocusedRowHandle < 0) return ButtonActionOutcome.NoOperation;
         var id = (long)_viewTransfers.GetRowCellValue(_viewTransfers.FocusedRowHandle, "Id");
-        await RunSafeAsync(async ct =>
+        return await RunSafeOutcomeAsync(async ct =>
         {
             using var scope = ScopeFactory.CreateScope();
             var crud = scope.ServiceProvider.GetRequiredService<DocumentQueryAndCrudService>();

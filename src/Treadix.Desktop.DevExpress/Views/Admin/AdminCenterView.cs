@@ -159,17 +159,17 @@ public sealed class AdminCenterView : BaseModuleControl
         }
     }
 
-    private async Task SaveRolePermissionsAsync()
+    private async Task<ButtonActionOutcome> SaveRolePermissionsAsync()
     {
         if (!Session.HasPermission("Admin.*"))
         {
             Notifications.Warning("Yetkisiz İşlem", "Rol yetkilerini yalnızca yöneticiler değiştirebilir.");
-            return;
+            return ButtonActionOutcome.NoOperation;
         }
-        if (_cmbRole.EditValue is not long roleId) return;
+        if (_cmbRole.EditValue is not long roleId) return ButtonActionOutcome.NoOperation;
 
         var selectedIds = _chkPermissions.CheckedItems.Cast<long>().ToList();
-        await RunSafeAsync(async ct =>
+        return await RunSafeOutcomeAsync(async ct =>
         {
             using var scope = ScopeFactory.CreateScope();
             var auth = scope.ServiceProvider.GetRequiredService<AuthAndRbacService>();
@@ -272,13 +272,13 @@ public sealed class AdminCenterView : BaseModuleControl
         }, "Son Yönetici Koruması / Hata");
     }
 
-    private async Task CreateBackupAsync()
+    private async Task<ButtonActionOutcome> CreateBackupAsync()
     {
         var defaultFile = Path.Combine(AppPaths.BackupsDirectory, $"treadix_backup_{DateTime.Now:yyyyMMdd_HHmmss}.treadixbak");
         using var sfd = new SaveFileDialog { Filter = "Treadix Yedek (*.treadixbak)|*.treadixbak", FileName = Path.GetFileName(defaultFile), InitialDirectory = AppPaths.BackupsDirectory };
-        if (sfd.ShowDialog(this) != DialogResult.OK) return;
+        if (sfd.ShowDialog(this) != DialogResult.OK) return ButtonActionOutcome.Cancelled;
 
-        await RunSafeAsync(async ct =>
+        return await RunSafeOutcomeAsync(async ct =>
         {
             using var scope = ScopeFactory.CreateScope();
             var backup = scope.ServiceProvider.GetRequiredService<BackupArchiveService>();
@@ -294,12 +294,12 @@ public sealed class AdminCenterView : BaseModuleControl
         });
     }
 
-    private async Task VerifyRestoreBackupAsync()
+    private async Task<ButtonActionOutcome> VerifyRestoreBackupAsync()
     {
         using var ofd = new OpenFileDialog { Filter = "Treadix Yedek (*.treadixbak)|*.treadixbak", InitialDirectory = AppPaths.BackupsDirectory };
-        if (ofd.ShowDialog(this) != DialogResult.OK) return;
+        if (ofd.ShowDialog(this) != DialogResult.OK) return ButtonActionOutcome.Cancelled;
 
-        await RunSafeAsync(async ct =>
+        return await RunSafeOutcomeAsync(async ct =>
         {
             using var scope = ScopeFactory.CreateScope();
             var backup = scope.ServiceProvider.GetRequiredService<BackupArchiveService>();
@@ -310,11 +310,12 @@ public sealed class AdminCenterView : BaseModuleControl
             {
                 _txtBackupLog.Text = $"[{DateTime.Now:HH:mm:ss}] DOĞRULAMA HATASI: {ver.Error}\r\n\r\n" + _txtBackupLog.Text;
                 Notifications.Error("Yedek Doğrulama Başarısız", ver.Error ?? "Geçersiz yedek dosyası.");
-                return;
+                return ButtonActionOutcome.Error;
             }
 
             _txtBackupLog.Text = $"[{DateTime.Now:HH:mm:ss}] YEDEK DOĞRULANDI (SHA-256 GEÇTİ)\r\nDosya: {ofd.FileName}\r\nTarih: {ver.Manifest?.CreatedUtc.ToLocalTime():dd.MM.yyyy HH:mm}\r\nİçerik Önizleme:\r\n{content}\r\n\r\n" + _txtBackupLog.Text;
             Notifications.Success("Yedek Doğrulandı", "Bütünlük (SHA-256) ve şifre çözme doğrulandı.");
+            return ButtonActionOutcome.Success;
         });
     }
 }
