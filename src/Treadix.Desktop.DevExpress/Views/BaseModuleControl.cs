@@ -81,7 +81,7 @@ public abstract class BaseModuleControl : XtraUserControl
         }
         catch (Exception ex)
         {
-            Notifications.Error(errorTitle ?? ModuleTitle, ex.Message);
+            Notifications.Error(errorTitle ?? ModuleTitle, UserFriendlyErrorMapper.LogAndFormat(ex, errorTitle ?? ModuleTitle));
             return ButtonActionOutcome.Error;
         }
         finally
