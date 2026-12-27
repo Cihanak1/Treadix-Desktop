@@ -2,6 +2,13 @@
 
 Bu dosyada Treadix C# projesinde yapılan önemli değişiklikler kronolojik olarak takip edilir.
 
+## v1.2.1 — Finans Modülü Tarih ve Saat Dilimi Düzeltmesi (R13)
+- `FinancialLedgerView` içinde `DateTimeKind.Local` tarihlere `TimeSpan.Zero` verilmesinden kaynaklanan `UTC Offset` istisnası ortak `DateRangeHelper` ile kökten giderildi.
+- `FinancialLedgerService` ve `DashboardService` tarih filtreleri yerel saat dilimine (`TimeZoneInfo`) duyarlı yarı-açık `[FromUtcInclusive, ToUtcExclusive)` aralığına geçirildi; gün, ay ve yıl geçişlerindeki eksik/çift sayım riski kaldırıldı.
+- Finans cari ekstre PDF çıktısına seçili dönem tarih aralığı eklendi.
+- Teknik İngilizce hata mesajlarının kullanıcıya sızmasını önleyen ve ayrıntıları Serilog dosyasında koruyan `UserFriendlyErrorMapper` eklendi.
+- UTC, UTC+3, UTC-5 ve gün/ay/yıl geçişlerini kapsayan regresyon testleri eklendi.
+
 ## v1.2.0 — Görsel Hata Giderme ve Kullanılabilirlik İyileştirmeleri (R12)
 - Üst genel arama kutusundaki üst üste binen placeholder çakışması giderildi, temizle butonu ve Enter/Esc klavye akışı düzenlendi.
 - Uygulamadaki tüm 19 `LookUpEdit` açılır seçim listesi ortak `LookUpHelper` üzerinden Türkçe sütun başlıkları, yeterli açılır genişlik, içerik arama (`Contains`) ve uzun metin tooltip desteğiyle yapılandırıldı; gereksiz teknik sütunlar kaldırıldı.
