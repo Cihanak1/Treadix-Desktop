@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Treadix.Domain.Entities;
 using Treadix.Domain.Enums;
 using Treadix.Domain.Finance;
+using Treadix.Domain.Time;
 using Treadix.Infrastructure.Services;
 
 namespace Treadix.Infrastructure.Database;
@@ -355,11 +356,15 @@ public sealed class AcademicDemoSeeder
         await _db.SaveChangesAsync(ct);
 
         // 7. Son 90 Güne Dağıtılmış 260 Satış Belgesi (Bugün, bu ay ve geçen ay dengeli)
+        var todayLocalStart = DateRangeHelper.GetLocalDayRange(now).FromUtcInclusive;
+        var secondsSinceLocalMidnight = Math.Max(1, (int)(now - todayLocalStart).TotalSeconds);
         for (var i = 0; i < 260; i++)
         {
             // İlk 8 satış bugüne, sonraki 65 satış bu aya, kalanlar 90 güne dağılsın
             var daysAgo = i < 8 ? 0 : (i < 75 ? rng.Next(1, Math.Max(2, now.Day)) : rng.Next(now.Day, 88));
-            var soldAt = daysAgo == 0 ? now.AddMinutes(-rng.Next(15, 240)) : now.AddDays(-daysAgo).AddHours(-rng.Next(0, 7));
+            var soldAt = daysAgo == 0
+                ? todayLocalStart.AddSeconds(rng.Next(0, secondsSinceLocalMidnight))
+                : now.AddDays(-daysAgo).AddHours(-rng.Next(0, 7));
             var customer = customers[rng.Next(customers.Count)];
             var wh = warehouses[i % 3 == 0 ? 0 : rng.Next(warehouses.Count)];
             var status = i < 8 ? DocumentStatus.Confirmed : (i < 20 ? DocumentStatus.Pending : (i < 30 ? DocumentStatus.Cancelled : DocumentStatus.Confirmed));

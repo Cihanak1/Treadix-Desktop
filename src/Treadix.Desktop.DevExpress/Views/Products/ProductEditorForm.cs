@@ -384,7 +384,7 @@ public sealed class ProductEditorForm : XtraForm
         }
         catch (Exception ex)
         {
-            XtraMessageBox.Show(this, ex.Message, "Kayıt Hatası", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            XtraMessageBox.Show(this, UserFriendlyErrorMapper.LogAndFormat(ex, "Ürün Kaydı"), "Kayıt Hatası", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 }

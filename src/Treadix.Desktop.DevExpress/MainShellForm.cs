@@ -663,7 +663,7 @@ public sealed class MainShellForm : FluentDesignForm
         }
         catch (Exception ex)
         {
-            _notifications.Error(entry.Control.ModuleTitle, $"Veri yenileme hatası: {ex.Message}");
+            _notifications.Error(entry.Control.ModuleTitle, UserFriendlyErrorMapper.LogAndFormat(ex, entry.Control.ModuleTitle));
         }
     }
 

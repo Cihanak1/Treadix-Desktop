@@ -6,21 +6,21 @@
 [Setup]
 AppId={{8D4F2E9B-7C12-4A89-9E5A-3F6C2B1A0D9E}
 AppName=Treadix ERP
-AppVersion=1.2.0
-AppVerName=Treadix ERP 1.2.0 (Akademik Sürüm)
+AppVersion=1.2.1
+AppVerName=Treadix ERP 1.2.1 (Akademik Sürüm)
 AppPublisher=Cihan Akalın — Fırat Üniversitesi YMH219
 AppPublisherURL=https://github.com/Cihanak1/Treadix-Desktop
 DefaultDirName={localappdata}\TreadixApp
 DefaultGroupName=Treadix ERP
 DisableProgramGroupPage=yes
 OutputDir=output
-OutputBaseFilename=TreadixSetup-1.2.0
+OutputBaseFilename=TreadixSetup-1.2.1
 Compression=lzma2
 SolidCompression=yes
 PrivilegesRequired=lowest
 WizardStyle=modern
 UninstallDisplayIcon={app}\Treadix.Desktop.DevExpress.exe
-UninstallDisplayName=Treadix ERP 1.2.0
+UninstallDisplayName=Treadix ERP 1.2.1
 
 [Languages]
 Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"

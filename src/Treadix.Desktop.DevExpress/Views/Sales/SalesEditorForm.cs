@@ -342,7 +342,7 @@ public sealed class SalesEditorForm : XtraForm
         }
         catch (Exception ex)
         {
-            XtraMessageBox.Show(this, ex.Message, "Satış İşlemi Hatası", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            XtraMessageBox.Show(this, UserFriendlyErrorMapper.LogAndFormat(ex, "Satış Belgesi"), "Satış İşlemi Hatası", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return ButtonActionOutcome.Error;
         }
     }

@@ -278,7 +278,7 @@ public sealed class PurchaseEditorForm : XtraForm
         }
         catch (Exception ex)
         {
-            XtraMessageBox.Show(this, ex.Message, "Alış Belgesi Hatası", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            XtraMessageBox.Show(this, UserFriendlyErrorMapper.LogAndFormat(ex, "Alış Belgesi"), "Alış Belgesi Hatası", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return ButtonActionOutcome.Error;
         }
     }

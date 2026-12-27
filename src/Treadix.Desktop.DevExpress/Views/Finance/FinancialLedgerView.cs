@@ -6,6 +6,7 @@ using DevExpress.XtraGrid.Views.Grid;
 using DevExpress.XtraTab;
 using Microsoft.Extensions.DependencyInjection;
 using Treadix.Desktop.DevExpress.Services;
+using Treadix.Domain.Time;
 using Treadix.Infrastructure.Services;
 using Treadix.Reporting.Pdf;
 using Treadix.Reporting.Tabular;
@@ -127,9 +128,14 @@ public sealed class FinancialLedgerView : BaseModuleControl
             if (_viewSuppliers.Columns["SupplierId"] is { } sid) sid.Visible = false;
             GridStyleHelper.FormatCurrencyColumn(_viewSuppliers, "ToplamAlis");
 
-            var fromUtc = new DateTimeOffset(_dtFrom.DateTime.Date, TimeSpan.Zero);
-            var toUtc = new DateTimeOffset(_dtTo.DateTime.Date.AddDays(1).AddSeconds(-1), TimeSpan.Zero);
-            var profit = await ledger.CalculatePeriodProfitReportAsync(fromUtc, toUtc, token);
+            if (_dtFrom.DateTime.Date > _dtTo.DateTime.Date)
+            {
+                Notifications.Warning("Geçersiz Tarih Aralığı", "Başlangıç tarihi bitiş tarihinden sonra olamaz.");
+                return;
+            }
+
+            var periodRange = DateRangeHelper.ToUtcRange(_dtFrom.DateTime, _dtTo.DateTime);
+            var profit = await ledger.CalculatePeriodProfitReportAsync(periodRange, token);
 
             _lblProfitSummary.Text =
                 $"Onaylı Satış: {profit.ConfirmedSalesCount} belge ({profit.TotalUnitsSold} adet)  |  Net Ciro: {profit.NetRevenueExclVat:N2} ₺  |  " +
@@ -213,9 +219,10 @@ public sealed class FinancialLedgerView : BaseModuleControl
             var pdf = scope.ServiceProvider.GetRequiredService<PdfDocumentGenerator>();
             var items = _customerRows.Select(c => new DocumentPdfItem(
                 $"MUS-{c.CustomerId:000}", c.CustomerName, c.ConfirmedSaleCount, c.CurrentBalance, 0m, 0)).ToList();
+            var periodLabel = $"{_dtFrom.DateTime:dd.MM.yyyy} - {_dtTo.DateTime:dd.MM.yyyy}";
             var bytes = pdf.GenerateCommercialDocumentPdf(new DocumentPdfModel(
                 "Müşteri Cari Hesap Özeti", $"CARI-{DateTime.Now:yyyyMMdd}", DateTimeOffset.Now,
-                "Rapor Kapsamı", "Tüm Aktif Müşteriler", "Merkez", "Güncel", "Mevcut bakiye özeti", items));
+                "Rapor Kapsamı", "Tüm Aktif Müşteriler", "Merkez", "Güncel", $"Dönem: {periodLabel} | Mevcut bakiye özeti", items));
             await File.WriteAllBytesAsync(sfd.FileName, bytes, ct);
             Notifications.Success("PDF Ekstre Hazır", Path.GetFileName(sfd.FileName));
         });

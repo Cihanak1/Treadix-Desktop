@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Treadix.Domain.Entities;
 using Treadix.Domain.Enums;
 using Treadix.Domain.Finance;
+using Treadix.Domain.Time;
 using Treadix.Infrastructure.Database;
 
 namespace Treadix.Infrastructure.Services;
@@ -130,14 +131,38 @@ public sealed class FinancialLedgerService
         return new SupplierStatementDto(supplier.Id, supplier.Name, purchases.Count, totalPurchases);
     }
 
-    public async Task<PeriodProfitReportDto> CalculatePeriodProfitReportAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct = default)
+    public async Task<PeriodProfitReportDto> CalculatePeriodProfitReportAsync(UtcDateRange range, CancellationToken ct = default)
     {
+        if (range.FromUtcInclusive > range.ToUtcExclusive)
+            throw new ArgumentException("Başlangıç tarihi bitiş tarihinden sonra olamaz.", nameof(range));
+
         var sales = await _db.Sales.AsNoTracking()
             .Include(s => s.Items)
             .ThenInclude(i => i.Product)
-            .Where(s => s.Status == DocumentStatus.Confirmed && s.SoldAt >= fromUtc && s.SoldAt <= toUtc)
+            .Where(s => s.Status == DocumentStatus.Confirmed && s.SoldAt >= range.FromUtcInclusive && s.SoldAt < range.ToUtcExclusive)
             .ToListAsync(ct);
 
+        return BuildProfitReport(range.FromUtcInclusive, range.ToUtcExclusive, sales);
+    }
+
+    public async Task<PeriodProfitReportDto> CalculatePeriodProfitReportAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct = default)
+    {
+        var from = fromUtc.ToUniversalTime();
+        var to = toUtc.ToUniversalTime();
+        if (from > to)
+            throw new ArgumentException("Başlangıç tarihi bitiş tarihinden sonra olamaz.", nameof(fromUtc));
+
+        var sales = await _db.Sales.AsNoTracking()
+            .Include(s => s.Items)
+            .ThenInclude(i => i.Product)
+            .Where(s => s.Status == DocumentStatus.Confirmed && s.SoldAt >= from && s.SoldAt <= to)
+            .ToListAsync(ct);
+
+        return BuildProfitReport(from, to, sales);
+    }
+
+    private static PeriodProfitReportDto BuildProfitReport(DateTimeOffset fromUtc, DateTimeOffset toUtc, List<Sale> sales)
+    {
         decimal gross = 0m, discounts = 0m, net = 0m, vat = 0m, cogs = 0m;
         var units = 0;
 
