@@ -443,7 +443,7 @@ public sealed class DashboardView : BaseModuleControl
                 : ThemeManager.TextMuted;
             _kpiProfitVal.Appearance.Options.UseForeColor = true;
             _kpiProfitSub.Text = canProfit
-                ? $"%{ext.CalendarMonthGrossMarginPercent:0.0} aylık marj"
+                ? $"%{ext.CalendarMonthGrossMarginPercent:0.00} brüt marj"
                 : "Yetki gerekli (Sales.* + Purchase.*)";
 
             // Grafikler

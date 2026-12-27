@@ -188,9 +188,7 @@ public sealed class DashboardService
             .SumAsync(c => (decimal?)c.Balance, ct) ?? 0m;
 
         var grossProfit = FinancialCalculator.RoundCurrency(monthlyNet - monthlyCogs);
-        var grossMargin = monthlyCogs > 0m
-            ? FinancialCalculator.CalculateProfitMarginPercent(monthlyCogs, monthlyNet)
-            : (monthlyNet > 0m ? 100m : 0m);
+        var grossMargin = FinancialCalculator.CalculateGrossMarginPercent(monthlyCogs, monthlyNet);
 
         var brandSales = monthlySales
             .SelectMany(s => s.Items)
@@ -241,9 +239,7 @@ public sealed class DashboardService
         }
 
         var calProfit = FinancialCalculator.RoundCurrency(calNet - calCogs);
-        var calMargin = calCogs > 0m
-            ? FinancialCalculator.CalculateProfitMarginPercent(calCogs, calNet)
-            : (calNet > 0m ? 100m : 0m);
+        var calMargin = FinancialCalculator.CalculateGrossMarginPercent(calCogs, calNet);
 
         return new ExtendedDashboardAnalytics(
             FinancialCalculator.RoundCurrency(monthlySalesTotal),

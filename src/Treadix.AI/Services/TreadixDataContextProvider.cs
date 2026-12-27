@@ -178,8 +178,8 @@ public sealed partial class TreadixDataContextProvider : ITreadixDataContextProv
 
         if (canProfit)
         {
-            sb.AppendLine($"- Bu Takvim Ayı Brüt Kâr: {ext.CalendarMonthGrossProfit:N2} TL (Marj: %{ext.CalendarMonthGrossMarginPercent:0.0})");
-            sb.AppendLine($"- Son 30 Gün Brüt Kâr: {ext.MonthlyGrossProfit:N2} TL (Brüt Marj: %{ext.MonthlyGrossMarginPercent:0.0})");
+            sb.AppendLine($"- Bu Takvim Ayı Brüt Kâr: {ext.CalendarMonthGrossProfit:N2} TL (Brüt Marj: %{ext.CalendarMonthGrossMarginPercent:0.00})");
+            sb.AppendLine($"- Son 30 Gün Brüt Kâr: {ext.MonthlyGrossProfit:N2} TL (Brüt Marj: %{ext.MonthlyGrossMarginPercent:0.00})");
         }
 
         if (asksHowTo)

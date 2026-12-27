@@ -189,7 +189,7 @@ public sealed class FinancialLedgerService
         cogs = FinancialCalculator.RoundCurrency(cogs);
 
         var profit = FinancialCalculator.RoundCurrency(net - cogs);
-        var margin = cogs > 0m ? FinancialCalculator.CalculateProfitMarginPercent(cogs, net) : (net > 0m ? 100m : 0m);
+        var margin = FinancialCalculator.CalculateGrossMarginPercent(cogs, net);
 
         return new PeriodProfitReportDto(fromUtc, toUtc, sales.Count, units, gross, discounts, net, vat, cogs, profit, margin);
     }

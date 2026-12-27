@@ -64,9 +64,29 @@ public static class FinancialCalculator
     public static decimal CalculatePriceWithVat(decimal netPrice, int vatRatePercent) =>
         RoundCurrency(netPrice * (1m + vatRatePercent / 100m));
 
-    public static decimal CalculateProfitMarginPercent(decimal purchasePrice, decimal salePrice)
+    /// <summary>
+    /// Brüt kâr marjı (%): ((Net Satış - Maliyet) / Net Satış) * 100.
+    /// Net satış sıfır veya negatifse 0 döner.
+    /// </summary>
+    public static decimal CalculateGrossMarginPercent(decimal cost, decimal netRevenue)
     {
-        if (purchasePrice <= 0m) return 0m;
-        return decimal.Round(((salePrice - purchasePrice) / purchasePrice) * 100m, 2, MidpointRounding.AwayFromZero);
+        if (netRevenue <= 0m) return 0m;
+        return decimal.Round(((netRevenue - cost) / netRevenue) * 100m, 2, MidpointRounding.AwayFromZero);
     }
+
+    /// <summary>
+    /// Maliyet üzerinden kâr oranı / Markup (%): ((Satış Fiyatı - Alış Maliyeti) / Alış Maliyeti) * 100.
+    /// Alış maliyeti sıfır veya negatifse 0 döner.
+    /// </summary>
+    public static decimal CalculateMarkupPercent(decimal cost, decimal salePrice)
+    {
+        if (cost <= 0m) return 0m;
+        return decimal.Round(((salePrice - cost) / cost) * 100m, 2, MidpointRounding.AwayFromZero);
+    }
+
+    /// <summary>
+    /// Brüt kâr marjı (%) hesaplar; CalculateGrossMarginPercent ile eşdeğerdir.
+    /// </summary>
+    public static decimal CalculateProfitMarginPercent(decimal purchasePrice, decimal salePrice) =>
+        CalculateGrossMarginPercent(purchasePrice, salePrice);
 }

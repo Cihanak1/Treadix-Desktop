@@ -325,8 +325,9 @@ public sealed class ProductEditorForm : XtraForm
         var buy = _spPurchasePrice.Value;
         var sell = _spSalePrice.Value;
         var diff = sell - buy;
-        var pct = buy > 0 ? Math.Round((diff / buy) * 100m, 1) : 0m;
-        _lblMarginPreview.Text = $"Brüt Fark: {diff:N2} ₺  (%{pct:0.0})";
+        var grossMargin = Domain.Finance.FinancialCalculator.CalculateGrossMarginPercent(buy, sell);
+        var markup = Domain.Finance.FinancialCalculator.CalculateMarkupPercent(buy, sell);
+        _lblMarginPreview.Text = $"Brüt Fark: {diff:N2} ₺  |  Brüt Marj: %{grossMargin:0.00}  |  Maliyet Kârı: %{markup:0.00}";
     }
 
     private async Task SaveAsync()

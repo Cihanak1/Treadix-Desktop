@@ -139,7 +139,7 @@ public sealed class FinancialLedgerView : BaseModuleControl
 
             _lblProfitSummary.Text =
                 $"Onaylı Satış: {profit.ConfirmedSalesCount} belge ({profit.TotalUnitsSold} adet)  |  Net Ciro: {profit.NetRevenueExclVat:N2} ₺  |  " +
-                $"Maliyet (COGS): {profit.TotalCostOfGoodsSold:N2} ₺  |  Brüt Kâr: {profit.GrossProfit:N2} ₺  (%{profit.GrossMarginPercent:0.0})";
+                $"Maliyet (COGS): {profit.TotalCostOfGoodsSold:N2} ₺  |  Brüt Kâr: {profit.GrossProfit:N2} ₺  (Brüt Marj: %{profit.GrossMarginPercent:0.00})";
 
             var history = await ledger.GetFinanceHistoryAsync(100, token);
             _gridHistory.DataSource = history.Select(h => new
