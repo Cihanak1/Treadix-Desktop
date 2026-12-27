@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Treadix.Domain.Entities;
 using Treadix.Domain.Enums;
+using Treadix.Domain.Time;
 
 namespace Treadix.Infrastructure.Database;
 
@@ -225,7 +226,9 @@ public sealed class DatabaseBootstrapper
                 UserId = adminUser.Id,
                 WarehouseId = wMerkez.Id,
                 Status = DocumentStatus.Confirmed,
-                SoldAt = now.AddHours(-2),
+                SoldAt = DateRangeHelper.GetLocalDayRange(now).FromUtcInclusive is var todayStart && (now - todayStart) > TimeSpan.FromHours(2)
+                    ? now.AddHours(-2)
+                    : todayStart.AddSeconds(Math.Max(1, (int)(now - todayStart).TotalSeconds / 2)),
                 Note = "Demo günlük perakende/filo satışı",
                 Items =
                 [

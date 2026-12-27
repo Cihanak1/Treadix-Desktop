@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Treadix.Domain.Enums;
 using Treadix.Domain.Finance;
 using Treadix.Domain.Parsing;
+using Treadix.Domain.Time;
 using Treadix.Infrastructure.Database;
 
 namespace Treadix.Infrastructure.Services;
@@ -49,8 +50,13 @@ public sealed class DashboardService
         _db = db;
     }
 
-    public async Task<DashboardSummary> GetSummaryAsync(CancellationToken ct = default)
+    public Task<DashboardSummary> GetSummaryAsync(CancellationToken ct = default) =>
+        GetSummaryAsync(TimeZoneInfo.Local, DateTimeOffset.UtcNow, ct);
+
+    public async Task<DashboardSummary> GetSummaryAsync(TimeZoneInfo? timeZone, DateTimeOffset? referenceUtc, CancellationToken ct = default)
     {
+        var tz = timeZone ?? TimeZoneInfo.Local;
+        var nowUtc = referenceUtc?.ToUniversalTime() ?? DateTimeOffset.UtcNow;
         var totalProducts = await _db.Products.AsNoTracking().CountAsync(p => p.Active, ct);
         var totalCustomers = await _db.Customers.AsNoTracking().CountAsync(c => c.Active, ct);
         var totalSuppliers = await _db.Suppliers.AsNoTracking().CountAsync(s => s.Active, ct);
@@ -86,18 +92,19 @@ public sealed class DashboardService
             .Take(15)
             .ToList();
 
-        var todayStart = new DateTimeOffset(DateTime.UtcNow.Date, TimeSpan.Zero);
-        var weekStart = todayStart.AddDays(-6);
+        var todayRange = DateRangeHelper.GetLocalDayRange(nowUtc, tz);
+        var weekRange = DateRangeHelper.GetLocalRollingDaysRange(nowUtc, 7, tz);
+        var weekStartLocalDay = DateRangeHelper.ToLocalDateOnly(weekRange.FromUtcInclusive, tz);
 
         var confirmedSales = await _db.Sales.AsNoTracking()
             .Include(s => s.Items)
             .ThenInclude(i => i.Product)
-            .Where(s => s.Status == DocumentStatus.Confirmed && s.SoldAt >= weekStart)
+            .Where(s => s.Status == DocumentStatus.Confirmed && s.SoldAt >= weekRange.FromUtcInclusive && s.SoldAt < weekRange.ToUtcExclusive)
             .ToListAsync(ct);
 
         var confirmedPurchases = await _db.PurchaseOrders.AsNoTracking()
             .Include(p => p.Items)
-            .Where(p => (p.Status == DocumentStatus.Confirmed || p.Status == DocumentStatus.Received) && p.OrderedAt >= weekStart)
+            .Where(p => (p.Status == DocumentStatus.Confirmed || p.Status == DocumentStatus.Received) && p.OrderedAt >= weekRange.FromUtcInclusive && p.OrderedAt < weekRange.ToUtcExclusive)
             .ToListAsync(ct);
 
         decimal SumSale(Domain.Entities.Sale s) =>
@@ -108,14 +115,14 @@ public sealed class DashboardService
             FinancialCalculator.CalculateDocumentTotals(
                 p.Items.Select(i => FinancialCalculator.CalculateLine(i.Quantity, i.UnitPrice, i.DiscountRate, i.VatRate))).GrandTotal;
 
-        var todaySales = confirmedSales.Where(s => s.SoldAt >= todayStart).Sum(SumSale);
-        var todayPurchases = confirmedPurchases.Where(p => p.OrderedAt >= todayStart).Sum(SumPurchase);
+        var todaySales = confirmedSales.Where(s => todayRange.Contains(s.SoldAt)).Sum(SumSale);
+        var todayPurchases = confirmedPurchases.Where(p => todayRange.Contains(p.OrderedAt)).Sum(SumPurchase);
 
         var trend = Enumerable.Range(0, 7).Select(offset =>
         {
-            var day = DateOnly.FromDateTime(weekStart.Date.AddDays(offset));
-            var daySales = confirmedSales.Where(s => DateOnly.FromDateTime(s.SoldAt.UtcDateTime) == day).Sum(SumSale);
-            var dayPurchases = confirmedPurchases.Where(p => DateOnly.FromDateTime(p.OrderedAt.UtcDateTime) == day).Sum(SumPurchase);
+            var day = weekStartLocalDay.AddDays(offset);
+            var daySales = confirmedSales.Where(s => DateRangeHelper.ToLocalDateOnly(s.SoldAt, tz) == day).Sum(SumSale);
+            var dayPurchases = confirmedPurchases.Where(p => DateRangeHelper.ToLocalDateOnly(p.OrderedAt, tz) == day).Sum(SumPurchase);
             return new DailyTrendPoint(day, day.ToString("dd MMM"), daySales, dayPurchases);
         }).ToList();
 
@@ -143,18 +150,23 @@ public sealed class DashboardService
             criticalList, trend, topSizes, recentLogs);
     }
 
-    public async Task<ExtendedDashboardAnalytics> GetExtendedAnalyticsAsync(CancellationToken ct = default)
+    public Task<ExtendedDashboardAnalytics> GetExtendedAnalyticsAsync(CancellationToken ct = default) =>
+        GetExtendedAnalyticsAsync(TimeZoneInfo.Local, DateTimeOffset.UtcNow, ct);
+
+    public async Task<ExtendedDashboardAnalytics> GetExtendedAnalyticsAsync(TimeZoneInfo? timeZone, DateTimeOffset? referenceUtc, CancellationToken ct = default)
     {
-        var monthStart = new DateTimeOffset(DateTime.UtcNow.Date.AddDays(-29), TimeSpan.Zero);
+        var tz = timeZone ?? TimeZoneInfo.Local;
+        var nowUtc = referenceUtc?.ToUniversalTime() ?? DateTimeOffset.UtcNow;
+        var rolling30Range = DateRangeHelper.GetLocalRollingDaysRange(nowUtc, 30, tz);
 
         var monthlySales = await _db.Sales.AsNoTracking()
             .Include(s => s.Items).ThenInclude(i => i.Product).ThenInclude(p => p!.Brand)
-            .Where(s => s.Status == DocumentStatus.Confirmed && s.SoldAt >= monthStart)
+            .Where(s => s.Status == DocumentStatus.Confirmed && s.SoldAt >= rolling30Range.FromUtcInclusive && s.SoldAt < rolling30Range.ToUtcExclusive)
             .ToListAsync(ct);
 
         var monthlyPurchases = await _db.PurchaseOrders.AsNoTracking()
             .Include(p => p.Items)
-            .Where(p => (p.Status == DocumentStatus.Confirmed || p.Status == DocumentStatus.Received) && p.OrderedAt >= monthStart)
+            .Where(p => (p.Status == DocumentStatus.Confirmed || p.Status == DocumentStatus.Received) && p.OrderedAt >= rolling30Range.FromUtcInclusive && p.OrderedAt < rolling30Range.ToUtcExclusive)
             .ToListAsync(ct);
 
         decimal monthlySalesTotal = 0m, monthlyNet = 0m, monthlyCogs = 0m;
@@ -202,14 +214,13 @@ public sealed class DashboardService
             .OrderByDescending(w => w.TotalUnits)
             .ToList();
 
-        // Takvim ayı (1. gün -> bugün) ve önceki takvim ayı karşılaştırması
-        var utcToday = DateTime.UtcNow.Date;
-        var calMonthStart = new DateTimeOffset(new DateTime(utcToday.Year, utcToday.Month, 1), TimeSpan.Zero);
-        var prevMonthStart = calMonthStart.AddMonths(-1);
+        // Takvim ayı (1. gün -> ay sonu) ve önceki takvim ayı karşılaştırması (yerel saat dilimine göre yarı-açık aralık)
+        var calMonthRange = DateRangeHelper.GetLocalMonthRange(nowUtc, tz);
+        var prevMonthRange = DateRangeHelper.GetPreviousLocalMonthRange(nowUtc, tz);
 
         var calMonthSales = await _db.Sales.AsNoTracking()
             .Include(s => s.Items).ThenInclude(i => i.Product)
-            .Where(s => s.Status == DocumentStatus.Confirmed && s.SoldAt >= prevMonthStart)
+            .Where(s => s.Status == DocumentStatus.Confirmed && s.SoldAt >= prevMonthRange.FromUtcInclusive && s.SoldAt < calMonthRange.ToUtcExclusive)
             .ToListAsync(ct);
 
         decimal calSalesTotal = 0m, calNet = 0m, calCogs = 0m, prevCalSalesTotal = 0m;
@@ -217,13 +228,13 @@ public sealed class DashboardService
         {
             var calc = FinancialCalculator.CalculateDocumentTotals(
                 sale.Items.Select(i => FinancialCalculator.CalculateLine(i.Quantity, i.UnitPrice, i.DiscountRate, i.VatRate)));
-            if (sale.SoldAt >= calMonthStart)
+            if (calMonthRange.Contains(sale.SoldAt))
             {
                 calSalesTotal += calc.GrandTotal;
                 calNet += calc.NetSubtotal;
                 calCogs += sale.Items.Sum(i => FinancialCalculator.RoundCurrency((i.Product?.PurchasePrice ?? 0m) * i.Quantity));
             }
-            else
+            else if (prevMonthRange.Contains(sale.SoldAt))
             {
                 prevCalSalesTotal += calc.GrandTotal;
             }
