@@ -58,7 +58,8 @@ dotnet run --project src/Treadix.Desktop.DevExpress/Treadix.Desktop.DevExpress.c
   - `docs/DEVEXPRESS_CALISMA_REHBERI.md` — DevExpress WinForms Bileşen Çalışma Rehberi
   - `docs/TREADIX_IC_MIMARI_CALISMA_REHBERI.md` — Treadix İç Mimari Çalışma Rehberi
   - `docs/CHATBOT_ACCURACY_REPORT.md` — 15 Soruluk Canlı Ollama Doğruluk ve Yorum Denetimi Raporu
-  - `docs/report/Treadix_Akademik_Proje_Raporu.pdf` — Akademik Proje Raporu
+  - `docs/report/Treadix_Akademik_Proje_Raporu.pdf` — Akademik Proje Raporu (PDF)
+  - `docs/report/Treadix_Akademik_Proje_Raporu.md` — Akademik Proje Raporu (Markdown)
 
 ## Geliştirici
 **250541107 Cihan AKALIN**  
